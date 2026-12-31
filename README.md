@@ -3,7 +3,7 @@
 Advanced controller deadzone customization and low-latency
 virtual controller software for Windows.
 
-![Version](https://img.shields.io/badge/version-0.0.12--alpha-orange)
+![Version](https://img.shields.io/badge/version-0.0.13--alpha-orange)
 ![Platform](https://img.shields.io/badge/platform-Windows-blue)
 ![Language](https://img.shields.io/badge/language-C%23-512BD4)
 ![Framework](https://img.shields.io/badge/.NET-10-512BD4)
@@ -117,6 +117,18 @@ report handling from calibration and deadzone processing.
 - Invalid report counter.
 - Submission error counter.
 
+### Performance History & Analytics
+
+- Live historical charts for physical report rate, internal processing time, and report interval jitter.
+- Selectable 30-second, 1-minute, and 5-minute viewing ranges.
+- Historical snapshots sampled approximately every 250 ms, with chart refreshes every 500 ms.
+- Background collection while the analytics window is closed.
+- Session report counters, sampled-window averages, and observed processing peaks.
+- Pause and resume visualization without stopping collection or virtual output.
+- Reset analytics history and session statistics independently of input processing.
+- CSV export of retained snapshots, including connection state, virtual submission rate, timing percentiles, and error counters.
+- Bounded in-memory history: up to five minutes and 1,201 snapshots.
+
 ## Screenshots
 
 ### Main interface
@@ -166,6 +178,17 @@ zero invalid reports and zero submission errors reported during validation.
 No new detailed timing benchmark was recorded for the response curve editor;
 the LUT's actual processing cost has not been quantified.
 
+Alpha 0.0.13 passed 20/20 functional checks, including live analytics,
+CSV export, reconnection, and continued operation at approximately 250 Hz
+with zero invalid reports and submission errors reported during validation.
+The existing HID loop and rolling performance monitor were retained.
+No separate timing benchmark was recorded for the analytics UI.
+
+Session averages in Analytics are averages of sampled rolling windows,
+not exact per-report session averages. Observed peaks are maxima from
+sampled windows. Counters are accumulated from periodic observations;
+very rapid counter resets between samples may not be captured exactly.
+
 ## Calibration Results
 
 Example independent circularity measurement from Alpha 0.0.10 HF1,
@@ -212,6 +235,9 @@ flowchart TD
     R --> G[Real-Time Visualizer]
     B --> H[Performance Monitor]
     D --> H
+    H --> U[Performance History]
+    U --> V[Analytics Window]
+    U --> W[CSV Export]
     I[HidHide Manager] -.-> A
     M[Profile Manager] --> N[Atomic Stick Tuning Pair]
     N --> C
@@ -238,6 +264,10 @@ not a measured latency improvement.
 The input processing engine is separated from the graphical
 interface and device-hiding operations to minimize
 unnecessary overhead.
+
+Performance History reuses the existing rolling snapshots on the UI thread.
+The analytics window renders historical data independently of the HID loop.
+History is bounded in memory and CSV files are written only on demand.
 
 ## Technology Stack
 
@@ -370,6 +400,22 @@ Calibration is stored separately from tuning settings in
 can disable correction without deleting saved data. Calibration is not yet
 bound to an individual controller serial number.
 
+### Performance Analytics
+
+1. Open **Performance** from the main window.
+2. Choose a viewing range: **30 seconds**, **1 minute**, or **5 minutes**.
+3. Observe the physical report rate, internal processing mean, and interval jitter charts.
+4. Review the session statistics beneath the charts.
+5. Use **Pause visualization** or **Resume visualization** to control chart updates.
+6. Click **Export CSV** and choose a destination to save the retained history.
+7. Use **Reset statistics** to clear the analytics history and restart its session counters.
+
+Collection continues while the analytics window is closed or visualization
+is paused. History is stored in RAM and is not restored after restarting
+the application. Export before closing if you want to retain the data.
+CSV export covers the retained history, not just the selected viewing range
+or the entire session. Reset does not reset the underlying HID report loop.
+
 ## Project Structure
 
 ```text
@@ -391,7 +437,9 @@ StickLab-X/
 ├── Devices.cs
 ├── Engine.cs
 ├── HidHideManager.cs
+├── PerformanceHistory.cs
 ├── PerformanceMonitor.cs
+├── PerformanceWindow.cs
 ├── Profile.cs
 ├── ProfileManager.cs
 ├── ProfileWindow.cs
@@ -407,7 +455,7 @@ StickLab-X/
 
 ## Roadmap
 
-Next planned release: Alpha 0.0.13 — Performance History & Analytics.
+Next planned release: Alpha 0.0.14 — Crash Recovery & Safety.
 
 - [x] Physical controller input
 - [x] Directional deadzones
@@ -426,7 +474,8 @@ Next planned release: Alpha 0.0.13 — Performance History & Analytics.
 - [x] Controller calibration
 - [x] Independent circularity diagnostics
 - [x] Custom response curve editor
-- [ ] Historical performance graphs
+- [x] Historical performance graphs
+- [x] Session analytics and CSV export
 - [ ] End-to-end latency validation
 - [ ] Crash recovery
 - [ ] Force feedback forwarding
@@ -437,7 +486,6 @@ Next planned release: Alpha 0.0.13 — Performance History & Analytics.
 
 | Release | Planned focus |
 |---|---|
-| Alpha 0.0.13 | Performance History & Analytics |
 | Alpha 0.0.14 | Crash Recovery & Safety |
 | Beta 0.1.0 | First beta release |
 
@@ -457,6 +505,7 @@ Next planned release: Alpha 0.0.13 — Performance History & Analytics.
 | Alpha 0.0.10 HF1 | Calibration UI refinement and circularity diagnostics |
 | Alpha 0.0.11 | Advanced profile management and atomic stick tuning updates |
 | Alpha 0.0.12 | Interactive response curve editor and precomputed LUT |
+| Alpha 0.0.13 | Performance history, session analytics, and CSV export |
 
 ## Development Status
 
@@ -476,11 +525,17 @@ custom control points, live preview, apply/cancel, independent stick curves,
 profile persistence and compatibility, JSON import/export, virtual output,
 calibration, deadzones, HidHide, report rate, and error counters.
 
+Alpha 0.0.13 passed 20/20 functional checks, covering compilation, version
+branding, analytics window, live graphs, viewing ranges, session statistics,
+CSV export, pause/resume, reset, collection with the window closed,
+controller reconnection, virtual output, HidHide, existing tuning features,
+report rate, and error counters.
+
 Functional validation is performed for each release. Detailed performance
 benchmarks are prioritized for input processing, calibration, HID communication,
 virtual output, and beta milestones, or when a regression is suspected.
-For Alpha 0.0.12, functional validation was accepted without additional
-recorded timing benchmarks.
+For Alpha 0.0.12 and Alpha 0.0.13, functional validation was accepted
+without additional recorded timing benchmarks.
 
 Some features may be experimental, and controller
 compatibility may vary between devices.
