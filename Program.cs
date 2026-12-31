@@ -109,6 +109,7 @@ public class MainWindow : Window
     };
 
     readonly TextBlock status = new();
+    readonly TextBlock calibrationStatus = new();
     readonly TextBlock metrics = new();
     long lastPerformanceRefresh;
     readonly TextBlock rawValues = new();
@@ -156,7 +157,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "StickLab X - Alpha 0.0.10";
+        Title = "StickLab X - Alpha 0.0.10 HF1";
 
         Width = 1450;
         Height = 850;
@@ -558,7 +559,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "ALPHA 0.0.10",
+            "ALPHA 0.0.10 HF1",
             11,
             MutedColor
         );
@@ -573,6 +574,8 @@ public class MainWindow : Window
         status.Foreground = MutedColor;
 
         branding.Children.Add(status);
+        calibrationStatus.Foreground = MutedColor;
+        branding.Children.Add(calibrationStatus);
 
         // FOOTER
 
@@ -1924,6 +1927,8 @@ public class MainWindow : Window
         }
 
         var s = bridge.Latest;
+        var cal = bridge.Calibration;
+        calibrationStatus.Text = $"Calibration: L {(cal.Enabled && cal.Left != null ? "ON" : "OFF")} | R {(cal.Enabled && cal.Right != null ? "ON" : "OFF")}";
 
         double x =
             selectedStick == 0
