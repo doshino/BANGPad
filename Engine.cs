@@ -1,4 +1,3 @@
-
 using System;
 
 namespace StickLab;
@@ -14,7 +13,8 @@ public record Tuning(
     double Curve = 1,
     string OuterShape = "Default",
     bool AdvancedY = false,
-    bool AdvancedX = false)
+    bool AdvancedX = false,
+    ResponseCurve? CustomCurve = null)
 {
     public (double x, double y) Apply(double x, double y)
     {
@@ -182,7 +182,7 @@ public record Tuning(
         // RESPONSE CURVE
         // =====================================
 
-        if (Curve != 1)
+        if (CustomCurve != null || Curve != 1)
         {
             double magnitude =
                 OuterShape == "Circular"
@@ -191,10 +191,9 @@ public record Tuning(
 
             if (magnitude > 0)
             {
-                double target = Math.Pow(
-                    Math.Min(magnitude, 1),
-                    Curve
-                );
+                double target = CustomCurve != null
+                    ? CustomCurve.Evaluate(magnitude)
+                    : Math.Pow(Math.Min(magnitude, 1), Curve);
 
                 double scale = target / magnitude;
 

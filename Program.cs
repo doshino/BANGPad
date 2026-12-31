@@ -72,6 +72,7 @@ public class MainWindow : Window
     readonly Bridge bridge = new();
     ProfileManager? profiles;
     readonly TextBlock profileStatus = new();
+    readonly TextBlock curveStatus = new();
     VirtualOutput? virtualOutput;
     string physicalModel = "";
 
@@ -158,7 +159,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "StickLab X - Alpha 0.0.11";
+        Title = "StickLab X - Alpha 0.0.12";
 
         Width = 1450;
         Height = 850;
@@ -563,7 +564,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "ALPHA 0.0.11",
+            "ALPHA 0.0.12",
             11,
             MutedColor
         );
@@ -931,6 +932,9 @@ public class MainWindow : Window
             0.2,
             3
         );
+
+        tuningPanel.Children.Add(curveStatus);
+        tuningPanel.Children.Add(MakeButton("Edit Response Curve", EditCurve));
 
         // PROFILES
 
@@ -1402,6 +1406,7 @@ public class MainWindow : Window
         sliders["Center"].Value = t.Center;
         sliders["Outer"].Value = t.Outer;
         sliders["Curve"].Value = t.Curve;
+        RefreshCurveStatus();
 
         foreach (var item in sliders)
         {
@@ -1448,7 +1453,8 @@ public class MainWindow : Window
             Curve: V("Curve"),
             OuterShape: selectedOuter,
             AdvancedY: advancedY,
-            AdvancedX: advancedX
+            AdvancedX: advancedX,
+            CustomCurve: Current.CustomCurve
         );
 
         if (selectedStick == 0)
@@ -1456,6 +1462,29 @@ public class MainWindow : Window
         else
             bridge.Right = tuning;
         RefreshProfileStatus();
+    }
+
+    void RefreshCurveStatus()
+    {
+        bool custom = Current.CustomCurve != null;
+        curveStatus.Text = custom ? "Custom curve active" : "Exponent curve active";
+        curveStatus.Foreground = AccentColor;
+        sliders["Curve"].IsEnabled = !custom;
+    }
+
+    void EditCurve()
+    {
+        var original = Current;
+        int stick = selectedStick;
+        void Preview(ResponseCurve? curve)
+        {
+            var t = original with { CustomCurve = curve };
+            if (stick == 0) bridge.Left = t; else bridge.Right = t;
+        }
+        var editor = new ResponseCurveWindow(original, stick == 0 ? "Left Stick" : "Right Stick", Preview, () => bridge.Latest, stick == 1) { Owner = this };
+        try { if (editor.ShowDialog() != true) Preview(original.CustomCurve); }
+        catch { Preview(original.CustomCurve); throw; }
+        finally { Load(); RefreshProfileStatus(); }
     }
 
     void ResetSettings()
