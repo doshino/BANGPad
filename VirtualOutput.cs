@@ -33,7 +33,7 @@ public sealed class VirtualOutput : IDisposable
     void Report(Exception ex)
     {
         try { File.WriteAllText("virtual-error.log", ex.ToString()); } catch { }
-        MessageBox.Show(ex.Message, "StickLab / HidHide", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(ex.Message, "BANGPad / HidHide", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 
     public void Stop()
@@ -62,9 +62,9 @@ public sealed class VirtualOutput : IDisposable
         button.Content = bridge.VirtualConnected && hidden ? "Virtual Output: ON" :
             bridge.VirtualRequested ? "Virtual Output: Starting..." : "Virtual Output: OFF";
         button.Background = new SolidColorBrush(bridge.VirtualConnected && hidden ?
-            Color.FromRgb(25,71,53) : Color.FromRgb(28,44,57));
+            Color.FromRgb(25,71,53) : Color.FromRgb(32,32,32));
         button.Foreground = new SolidColorBrush(bridge.VirtualConnected && hidden ?
-            Color.FromRgb(86,212,155) : Color.FromRgb(231,238,245));
+            Color.FromRgb(86,212,155) : Color.FromRgb(242,242,242));
         string error = bridge.VirtualError;
         if (!string.IsNullOrWhiteSpace(error) && error != lastError) {
             lastError = error;

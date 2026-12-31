@@ -21,12 +21,12 @@ public sealed class CalibrationWindow : Window
     int selected;
     bool testing;
     static Brush B(string hex) => (Brush)new BrushConverter().ConvertFromString(hex)!;
-    static readonly Brush Bg = B("#0C131B"), PanelBg = B("#141F29"), ControlBg = B("#1C2C39"), Edge = B("#304352"), TextBg = B("#E7EEF5"), Muted = B("#91A5B6"), Accent = B("#FF963E"), Selected = B("#304E65");
+    static readonly Brush Bg = B("#080808"), PanelBg = B("#131313"), ControlBg = B("#202020"), Edge = B("#383838"), TextBg = B("#F2F2F2"), Muted = B("#AAAAAA"), Accent = B("#FF3333"), Selected = B("#681818");
 
     public CalibrationWindow(Bridge bridge)
     {
         this.bridge = bridge; draft = bridge.Calibration;
-        Title = "StickLab X — Analog Calibration";
+        Title = "BANGPad — Analog Calibration";
         Width = 1000; Height = 720; MinWidth = 780; MinHeight = 540;
         MaxHeight = SystemParameters.WorkArea.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -35,7 +35,7 @@ public sealed class CalibrationWindow : Window
         Content = root;
         var header = new StackPanel(); DockPanel.SetDock(header, Dock.Top); root.Children.Add(header);
         header.Children.Add(new TextBlock { Text = "ANALOG STICK CALIBRATION", FontSize = 22, FontWeight = FontWeights.SemiBold });
-        header.Children.Add(new TextBlock { Text = "White: physical input   •   Orange: calibrated input before deadzones", Foreground = Muted, Margin = new Thickness(0,6,0,10) });
+        header.Children.Add(new TextBlock { Text = "White: physical input   •   Red: calibrated input before deadzones", Foreground = Muted, Margin = new Thickness(0,6,0,10) });
         var footer = new StackPanel { Margin = new Thickness(0,10,0,0) }; DockPanel.SetDock(footer,Dock.Bottom); root.Children.Add(footer);
         enabled.IsChecked = draft.Enabled; enabled.Foreground = TextBg; enabled.Margin = new Thickness(4,4,4,8); footer.Children.Add(enabled);
         var selection = new UniformGrid { Columns = 2 }; footer.Children.Add(selection);
@@ -93,7 +93,7 @@ public sealed class CalibrationWindow : Window
     void ToggleTest()
     {
         if(testing) { testing=false; info.Text="Test finished. Results require 36/36 sectors for each trace."; }
-        else { if(!bridge.PhysicalConnected)throw new InvalidOperationException("Controller disconnected."); ClearTests(); testing=true; info.Text="Rotate both sticks slowly along the outer gate. White and orange traces are independent of saved calibration samples."; }
+        else { if(!bridge.PhysicalConnected)throw new InvalidOperationException("Controller disconnected."); ClearTests(); testing=true; info.Text="Rotate both sticks slowly along the outer gate. White and red traces are independent of saved calibration samples."; }
         Refresh();
     }
     void Draw()

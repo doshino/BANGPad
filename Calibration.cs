@@ -37,9 +37,10 @@ public sealed class StickCalibration
 
 public sealed record CalibrationSettings(bool Enabled=false, StickCalibration? Left=null, StickCalibration? Right=null)
 {
-    static string PathName => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"StickLab X","calibration.json");
+    static string PathName => Path.Combine(AppStorage.Folder,"calibration.json");
     public static CalibrationSettings Load()
     {
+        AppStorage.Migrate("calibration.json");
         if (!File.Exists(PathName)) return new();
         return JsonSerializer.Deserialize<CalibrationSettings>(File.ReadAllText(PathName)) ?? new();
     }

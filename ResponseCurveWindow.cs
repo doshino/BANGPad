@@ -22,18 +22,18 @@ public sealed class ResponseCurveWindow : Window
     ResponseCurve? curve;
     int drag=-1;
     static Brush B(string hex)=>new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-    readonly Brush accent=B("#FF963E"), muted=B("#91A5B6");
+    readonly Brush accent=B("#FF3333"), muted=B("#AAAAAA");
     public ResponseCurveWindow(Tuning original,string stick,Action<ResponseCurve?> preview,Func<Bridge.Sample> sample,bool right)
     {
         this.original=original;this.preview=preview;this.sample=sample;this.right=right;
         curve=original.CustomCurve;
         if(curve!=null){points[0]=curve.P25;points[1]=curve.P50;points[2]=curve.P75;}
-        Title="StickLab X - Response Curve | "+stick; Width=650;Height=650;MinWidth=570;MinHeight=580;
-        WindowStartupLocation=WindowStartupLocation.CenterOwner;Background=B("#0C131B");Foreground=B("#E7EEF5");
+        Title="BANGPad - Response Curve | "+stick; Width=650;Height=650;MinWidth=570;MinHeight=580;
+        WindowStartupLocation=WindowStartupLocation.CenterOwner;Background=B("#080808");Foreground=B("#F2F2F2");
         var root=new StackPanel{Margin=new Thickness(18)};Content=new ScrollViewer{Content=root,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         root.Children.Add(new TextBlock{Text="RESPONSE CURVE — "+stick,FontSize=21,FontWeight=FontWeights.SemiBold});
         var presets=new WrapPanel{Margin=new Thickness(0,8,0,8)};root.Children.Add(presets);
-        void Add(Panel panel,string title,Action action){var b=new Button{Content=title,Background=B("#1C2C39"),Foreground=Foreground,Padding=new Thickness(10,7,10,7),Margin=new Thickness(3)};b.Click+=(_,_)=>action();panel.Children.Add(b);}
+        void Add(Panel panel,string title,Action action){var b=new Button{Content=title,Background=B("#202020"),Foreground=Foreground,Padding=new Thickness(10,7,10,7),Margin=new Thickness(3)};b.Click+=(_,_)=>action();panel.Children.Add(b);}
         Add(presets,"Exponent",()=>{curve=null;preview(null);Draw();});
         Add(presets,"Linear",()=>Set(.25,.5,.75));
         Add(presets,"Precision",()=>Set(.0625,.25,.5625));
@@ -41,7 +41,7 @@ public sealed class ResponseCurveWindow : Window
         Add(presets,"Custom",()=>{if(curve==null)Set(Math.Pow(.25,original.Curve),Math.Pow(.5,original.Curve),Math.Pow(.75,original.Curve));});
         root.Children.Add(new Viewbox{Child=graph,Stretch=Stretch.Uniform,MaxHeight=365});
         root.Children.Add(info);root.Children.Add(live);
-        root.Children.Add(new TextBlock{Text="Drag the three orange points vertically. The curve preserves direction and uses the selected outer shape's magnitude.",TextWrapping=TextWrapping.Wrap,Foreground=muted,Margin=new Thickness(4)});
+        root.Children.Add(new TextBlock{Text="Drag the three red points vertically. The curve preserves direction and uses the selected outer shape's magnitude.",TextWrapping=TextWrapping.Wrap,Foreground=muted,Margin=new Thickness(4)});
         var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};root.Children.Add(actions);
         Add(actions,"Reset to linear",()=>Set(.25,.5,.75));
         Add(actions,"Cancel",()=>{DialogResult=false;});
@@ -57,6 +57,6 @@ public sealed class ResponseCurveWindow : Window
     double Eval(double x)=>curve?.Evaluate(x)??Math.Pow(x,original.Curve);
     void Line(double x1,double y1,double x2,double y2,Brush brush,bool dashed=false){var l=new Line{X1=x1,Y1=y1,X2=x2,Y2=y2,Stroke=brush,StrokeThickness=1,IsHitTestVisible=false};if(dashed)l.StrokeDashArray=new DoubleCollection{4,4};graph.Children.Add(l);}
     void Label(string text,double x,double y){var t=new TextBlock{Text=text,Foreground=muted,FontSize=11,IsHitTestVisible=false};Canvas.SetLeft(t,x);Canvas.SetTop(t,y);graph.Children.Add(t);}
-    void Draw(){graph.Children.Clear();for(int i=0;i<=4;i++){double f=i/4.0;Line(X+W*f,Y,X+W*f,Y+H,B("#304352"));Line(X,Y+H*f,X+W,Y+H*f,B("#304352"));Label($"{i*25}%",X+W*f-12,Y+H+5);Label($"{100-i*25}%",3,Y+H*f-7);}Line(X,Y+H,X+W,Y,muted,true);var path=new Polyline{Stroke=accent,StrokeThickness=2.5,IsHitTestVisible=false};for(int i=0;i<=256;i++){double x=i/256.0;path.Points.Add(new Point(X+W*x,Y+H*(1-Eval(x))));}graph.Children.Add(path);if(curve!=null)for(int i=0;i<3;i++){var dot=new Ellipse{Width=12,Height=12,Fill=B("#0C131B"),Stroke=accent,StrokeThickness=2,IsHitTestVisible=false};Canvas.SetLeft(dot,X+W*(i+1)/4-6);Canvas.SetTop(dot,Y+H*(1-points[i])-6);graph.Children.Add(dot);}Label("INPUT MAGNITUDE",X+W/2-55,Y+H+24);info.Text=curve==null?$"Exponent: {original.Curve:F3}":$"25% → {points[0]:P1}     50% → {points[1]:P1}     75% → {points[2]:P1}";}
+    void Draw(){graph.Children.Clear();for(int i=0;i<=4;i++){double f=i/4.0;Line(X+W*f,Y,X+W*f,Y+H,B("#383838"));Line(X,Y+H*f,X+W,Y+H*f,B("#383838"));Label($"{i*25}%",X+W*f-12,Y+H+5);Label($"{100-i*25}%",3,Y+H*f-7);}Line(X,Y+H,X+W,Y,muted,true);var path=new Polyline{Stroke=accent,StrokeThickness=2.5,IsHitTestVisible=false};for(int i=0;i<=256;i++){double x=i/256.0;path.Points.Add(new Point(X+W*x,Y+H*(1-Eval(x))));}graph.Children.Add(path);if(curve!=null)for(int i=0;i<3;i++){var dot=new Ellipse{Width=12,Height=12,Fill=B("#080808"),Stroke=accent,StrokeThickness=2,IsHitTestVisible=false};Canvas.SetLeft(dot,X+W*(i+1)/4-6);Canvas.SetTop(dot,Y+H*(1-points[i])-6);graph.Children.Add(dot);}Label("INPUT MAGNITUDE",X+W/2-55,Y+H+24);info.Text=curve==null?$"Exponent: {original.Curve:F3}":$"25% → {points[0]:P1}     50% → {points[1]:P1}     75% → {points[2]:P1}";}
     void UpdateLive(){var s=sample();double x=right?s.RX:s.X,y=right?s.RY:s.Y,ox=right?s.ORX:s.OX,oy=right?s.ORY:s.OY;double Mag(double a,double b)=>original.OuterShape=="Circular"?Math.Sqrt(a*a+b*b):Math.Max(Math.Abs(a),Math.Abs(b));live.Text=$"Live raw: {Mag(x,y):P1}   |   Final output: {Mag(ox,oy):P1}";}
 }

@@ -7,13 +7,14 @@ namespace StickLab;
 public sealed class ProfileManager
 {
     public sealed record Store(Guid Active, List<GameProfile> Profiles);
-    readonly string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "StickLab X");
+    readonly string folder = AppStorage.Folder;
     string FilePath => Path.Combine(folder, "profiles.json");
     static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
     public Store Data { get; private set; }
     public GameProfile Active => Data.Profiles.First(p => p.Id == Data.Active);
     public ProfileManager()
     {
+        AppStorage.Migrate("profiles.json");
         if (File.Exists(FilePath))
         {
             Data = JsonSerializer.Deserialize<Store>(File.ReadAllText(FilePath)) ?? throw new IOException("Empty profile store.");

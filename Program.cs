@@ -29,7 +29,7 @@ public class Program : Application
 
             MessageBox.Show(
                 ex.ToString(),
-                "StickLab - Error"
+                "BANGPad - Error"
             );
         }
     }
@@ -52,18 +52,18 @@ public class MainWindow : Window
         return brush;
     }
 
-    static readonly Brush BackgroundColor = RGB("#0C131B");
-    static readonly Brush PanelColor = RGB("#141F29");
-    static readonly Brush ControlColor = RGB("#1C2C39");
-    static readonly Brush SelectedColor = RGB("#304E65");
-    static readonly Brush BorderColor = RGB("#304352");
-    static readonly Brush AccentColor = RGB("#FF963E");
-    static readonly Brush TextColor = RGB("#E7EEF5");
-    static readonly Brush MutedColor = RGB("#91A5B6");
+    static readonly Brush BackgroundColor = RGB("#080808");
+    static readonly Brush PanelColor = RGB("#131313");
+    static readonly Brush ControlColor = RGB("#202020");
+    static readonly Brush SelectedColor = RGB("#681818");
+    static readonly Brush BorderColor = RGB("#383838");
+    static readonly Brush AccentColor = RGB("#FF3333");
+    static readonly Brush TextColor = RGB("#F2F2F2");
+    static readonly Brush MutedColor = RGB("#AAAAAA");
     static readonly Brush GreenColor = RGB("#56D49B");
-    static readonly Brush GridColor = RGB("#263846");
-    static readonly Brush AxisColor = RGB("#647988");
-    static readonly Brush ZoneColor = RGB("#557391AA");
+    static readonly Brush GridColor = RGB("#292929");
+    static readonly Brush AxisColor = RGB("#777777");
+    static readonly Brush ZoneColor = RGB("#55FF3333");
 
     // ==========================================
     // VARIABLES
@@ -161,7 +161,8 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "StickLab X - Alpha 0.0.13";
+        Title = "BANGPad - Beta 0.1.0";
+        Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
         Width = 1450;
         Height = 850;
@@ -216,9 +217,9 @@ public class MainWindow : Window
 
             <Style TargetType="{x:Type Button}">
 
-                <Setter Property="Background" Value="#1C2C39"/>
-                <Setter Property="Foreground" Value="#E7EEF5"/>
-                <Setter Property="BorderBrush" Value="#304352"/>
+                <Setter Property="Background" Value="#202020"/>
+                <Setter Property="Foreground" Value="#F2F2F2"/>
+                <Setter Property="BorderBrush" Value="#383838"/>
                 <Setter Property="BorderThickness" Value="1"/>
                 <Setter Property="Padding" Value="12,9"/>
                 <Setter Property="Cursor" Value="Hand"/>
@@ -285,7 +286,7 @@ public class MainWindow : Window
 
                                 <Border
                                     Height="4"
-                                    Background="#FF963E"
+                                    Background="#FF3333"
                                     CornerRadius="2"
                                     VerticalAlignment="Center"/>
 
@@ -312,7 +313,7 @@ public class MainWindow : Window
 
                                 <Border
                                     Height="4"
-                                    Background="#304352"
+                                    Background="#383838"
                                     CornerRadius="2"
                                     VerticalAlignment="Center"/>
 
@@ -366,8 +367,8 @@ public class MainWindow : Window
                                                 <ControlTemplate TargetType="{x:Type Thumb}">
 
                                                     <Ellipse
-                                                        Fill="#0C131B"
-                                                        Stroke="#FF963E"
+                                                        Fill="#080808"
+                                                        Stroke="#FF3333"
                                                         StrokeThickness="2"/>
 
                                                 </ControlTemplate>
@@ -558,17 +559,22 @@ public class MainWindow : Window
         {
             Orientation = Orientation.Horizontal
         };
+        logo.Children.Add(new Image
+        {
+            Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png")),
+            Width = 48, Height = 48, Margin = new Thickness(0,0,10,0)
+        });
 
         logo.Children.Add(
-            Text("StickLab", 32, TextColor, true)
+            Text("BANG", 32, AccentColor, true)
         );
 
         logo.Children.Add(
-            Text(" X", 36, AccentColor, true)
+            Text("Pad", 32, TextColor, true)
         );
 
         var version = Text(
-            "ALPHA 0.0.13",
+            "BETA 0.1.0",
             11,
             MutedColor
         );
