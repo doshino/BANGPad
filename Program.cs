@@ -77,6 +77,7 @@ public class MainWindow : Window
     readonly TextBlock curveStatus = new();
     VirtualOutput? virtualOutput;
     string physicalModel = "";
+    string physicalConnection = "";
 
     CancellationTokenSource? cancel;
 
@@ -161,7 +162,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - Beta 0.1.0";
+        Title = "BANGPad - 0.2.0 Alpha 1";
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
         Width = 1450;
@@ -574,7 +575,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "BETA 0.1.0",
+            "0.2.0 ALPHA 1",
             11,
             MutedColor
         );
@@ -1558,6 +1559,28 @@ public class MainWindow : Window
     // PHYSICAL CONTROLLER
     // ==========================================
 
+    string? SelectController(string[] paths)
+    {
+        var dialog = new Window { Title = "Select controller", Owner = this,
+            Width = 560, Height = 320, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = BackgroundColor, Foreground = TextColor };
+        var panel = new DockPanel { Margin = new Thickness(16) };
+        var confirm = MakeButton("Connect selected controller", () => dialog.DialogResult = true);
+        DockPanel.SetDock(confirm, Dock.Bottom);
+        panel.Children.Add(confirm);
+        var list = new ListBox { Background = ControlColor, Foreground = TextColor };
+        for (int i = 0; i < paths.Length; i++)
+        {
+            var adapter = ControllerRegistry.Resolve(paths[i]);
+            list.Items.Add($"{i + 1}. {adapter.Model} | {adapter.Connection}");
+        }
+        list.SelectedIndex = 0;
+        panel.Children.Add(list);
+        dialog.Content = panel;
+        return dialog.ShowDialog() == true && list.SelectedIndex >= 0
+            ? paths[list.SelectedIndex] : null;
+    }
+
     async void Connect()
     {
         if (cancel != null)
@@ -1578,13 +1601,15 @@ public class MainWindow : Window
                 return;
             }
 
-            string devicePath = devices[0];
+            string? devicePath = devices.Length == 1 ? devices[0] : SelectController(devices);
+            if (devicePath == null) { status.Text = "Controller selection cancelled."; return; }
             virtualOutput?.SetPhysicalPath(devicePath);
 
             var adapter = ControllerRegistry.Resolve(devicePath);
             string model = adapter.Model;
 
             physicalModel = model;
+            physicalConnection = adapter.Connection;
             cancel = new CancellationTokenSource();
 
             connected = true;
@@ -2026,7 +2051,7 @@ public class MainWindow : Window
         {
             string mode = bridge.VirtualConnected ? "ON" :
                 bridge.VirtualRequested ? "Starting..." : "OFF";
-            status.Text = $"● {physicalModel} | USB | {bridge.Status}";
+            status.Text = $"● {physicalModel} | {physicalConnection} | {bridge.Status}";
             status.Foreground = string.IsNullOrEmpty(bridge.VirtualError)
                 ? GreenColor : AccentColor;
             long now = System.Diagnostics.Stopwatch.GetTimestamp();

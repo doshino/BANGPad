@@ -181,25 +181,7 @@ public sealed class Bridge
 
         try
         {
-            using var handle = Devices.Open(path);
-
-            if (handle.IsInvalid)
-            {
-                int error =
-                    System.Runtime.InteropServices.Marshal
-                        .GetLastWin32Error();
-
-                throw new IOException(
-                    $"Physical controller error: {error}"
-                );
-            }
-
-            using var stream = new FileStream(
-                handle,
-                FileAccess.Read,
-                adapter.ReportLength,
-                true
-            );
+            using var stream = adapter.OpenInput(path);
 
             PhysicalConnected = true;
 

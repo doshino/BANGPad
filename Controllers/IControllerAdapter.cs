@@ -7,6 +7,7 @@ public interface IControllerAdapter
     string Connection { get; }
     int ReportLength { get; }
     int PayloadLength { get; }
+    IControllerInput OpenInput(string path) => new HidControllerInput(path, ReportLength);
     bool Matches(string path);
     bool IsValidReport(byte[] report, int count);
     ControllerState DecodeReport(byte[] report);
