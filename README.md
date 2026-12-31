@@ -1,10 +1,9 @@
-
 # StickLab X
 
 Advanced controller deadzone customization and low-latency
 virtual controller software for Windows.
 
-![Version](https://img.shields.io/badge/version-0.0.8--alpha-orange)
+![Version](https://img.shields.io/badge/version-0.0.10--alpha%20HF1-orange)
 ![Platform](https://img.shields.io/badge/platform-Windows-blue)
 ![Language](https://img.shields.io/badge/language-C%23-512BD4)
 ![Framework](https://img.shields.io/badge/.NET-10-512BD4)
@@ -23,6 +22,9 @@ geometry, response curves, and real-time input visualization.
 The application processes physical controller input and
 forwards the modified reports through a virtual controller
 using HIDMaestro.
+
+A modular controller adapter architecture separates device-specific
+report handling from calibration and deadzone processing.
 
 ## Features
 
@@ -59,6 +61,16 @@ using HIDMaestro.
 - Independent stick visualization.
 - Immediate configuration feedback.
 
+### Analog Stick Calibration
+
+- Independent left and right stick calibration.
+- Center offset correction and radial range normalization.
+- 360-degree mapping across 36 angular sectors.
+- Persistent calibration settings and optional activation.
+- Side-by-side physical and calibrated input visualization.
+- Independent circularity test with before/after radial error measurements.
+- Software-only correction; no controller firmware modifications.
+
 ### Virtual Controller
 
 - HIDMaestro integration.
@@ -81,37 +93,61 @@ using HIDMaestro.
 - Invalid report counter.
 - Submission error counter.
 
-## Screenshot
+## Screenshots
+
+### Main interface
 
 ![StickLab X Interface](docs/images/interface.png)
 
+### Analog stick calibration (Alpha 0.0.10 HF1)
+
+![StickLab X Calibration](docs/images/calibration.png)
+
 ## Performance
 
-Measured on Alpha 0.0.8 using an original
-DualShock 4 V2 connected through USB.
+Measured on Alpha 0.0.10 using an original DualShock 4 V2 over USB,
+before the HF1 interface refinement.
 
-| Metric | Virtual OFF | Virtual ON |
-|---|---:|---:|
-| Physical polling rate | 250 Hz | 250 Hz |
-| Virtual submissions | 0/s | 250/s |
-| Engine + decode | 0.67 us | 0.56 us |
-| HID submission | 0.00 us | 9.64 us |
-| Internal processing | 0.71 us | 11.66 us |
-| P95 | 1.10 us | 15.60 us |
-| P99 | 1.40 us | 20.60 us |
-| Maximum | 1.80 us | 35.90 us |
-| Interval jitter | 0.038 ms | 0.044 ms |
-| Invalid reports | 0 | 0 |
-| Submission errors | 0 | 0 |
+| Metric | Cal. OFF / Virtual OFF | Cal. ON / Virtual OFF | Cal. OFF / Virtual ON | Cal. ON / Virtual ON |
+|---|---:|---:|---:|---:|
+| Physical polling rate | 250 Hz | 250 Hz | 250 Hz | 250 Hz |
+| Virtual submissions | 0/s | 0/s | 250/s | 250/s |
+| Engine + decode | 1.03 µs | 2.58 µs | 0.95 µs | 2.39 µs |
+| HID submission | 0.00 µs | 0.00 µs | 8.28 µs | 8.56 µs |
+| Internal processing | 1.06 µs | 2.61 µs | 11.22 µs | 12.87 µs |
+| P95 | 1.50 µs | 3.80 µs | 14.60 µs | 16.10 µs |
+| P99 | 1.70 µs | 4.30 µs | 15.90 µs | 18.20 µs |
+| Maximum | 3.80 µs | 5.90 µs | 21.00 µs | 22.50 µs |
+| Interval jitter (SD) | 0.029 ms | 0.069 ms | 0.025 ms | 0.027 ms |
+| Invalid reports | 0 | 0 | 0 | 0 |
+| Submission errors | 0 | 0 | 0 | 0 |
 
-The observed internal processing time with virtual output
-enabled was approximately 0.01166 ms.
+With calibration and virtual output enabled, observed internal processing
+was 0.01287 ms. The observed difference with calibration enabled was
+1.65 µs in the virtual-output scenario.
 
-These results represent internal application measurements
-within the observed sample windows.
+Timing statistics use rolling windows of 512 reports. These are internal
+application measurements, not end-to-end input latency or measurements of
+report delivery to a game. Results may vary by system and configuration.
+HF1 retained the calibration algorithm; its active circularity-test UI
+has not been separately benchmarked.
 
-They do not represent complete end-to-end input latency
-or guarantee identical performance on other systems.
+## Calibration Results
+
+Example independent circularity measurement from Alpha 0.0.10 HF1,
+using the right stick of the tested DualShock 4 V2:
+
+| Metric | Observed result |
+|---|---:|
+| Physical radial error | 5.85% |
+| Calibrated radial error | 0.92% |
+| Relative error reduction | 84.27% |
+
+The screenshot captures a test in progress. The left stick had no
+rotation samples in this test. These results are specific to the tested
+controller and are not a guarantee of identical correction on other devices.
+The diagnostic samples the live input through the UI, independently of the
+saved calibration samples.
 
 ## Supported Controllers
 
@@ -130,7 +166,11 @@ or guarantee identical performance on other systems.
 ```mermaid
 flowchart TD
     A[Physical Controller] --> B[HID Input Reader]
-    B --> C[StickLab Engine]
+    B --> J[Controller Adapter]
+    J --> K[Optional Calibration Engine]
+    K --> C[StickLab Deadzone Engine]
+    J --> L[Calibration Visualizer]
+    K --> L
     C --> D[Modified HID Report]
     D --> E[HIDMaestro Virtual Controller]
     E --> F[Game]
@@ -139,6 +179,9 @@ flowchart TD
     D --> H
     I[HidHide Manager] -.-> A
 ```
+
+Device-specific adapters decode and encode controller reports. Calibration
+is applied before deadzones, and can be disabled.
 
 The input processing engine is separated from the graphical
 interface and device-hiding operations to minimize
@@ -210,6 +253,21 @@ Accept the administrator permission request.
 Disable Virtual Output to restore normal physical
 controller visibility.
 
+### Analog stick calibration
+
+1. Disable Virtual Output and open **Calibration**.
+2. Select the left or right stick and release it completely.
+3. Click **Sample center** and wait at least two seconds.
+4. Click **Sample rotation** and slowly rotate the stick against its outer gate in both directions.
+5. Cover all 36 sectors, then click **Save & apply**.
+6. Repeat for the other stick if needed.
+7. Enable calibration and use **Start circularity test** to compare physical and corrected input. Rotate slowly and finish the test when sampling is complete.
+
+Calibration is stored separately from tuning settings in
+`%LOCALAPPDATA%/StickLab X/calibration.json`. The global calibration toggle
+can disable correction without deleting saved data. Calibration is not yet
+bound to an individual controller serial number.
+
 ## Project Structure
 
 ```text
@@ -218,6 +276,15 @@ StickLab-X/
 │   └── HIDMaestro.Core.dll
 ├── docs/
 │   └── images/
+│       ├── interface.png
+│       └── calibration.png
+├── Controllers/
+│   ├── ControllerState.cs
+│   ├── ControllerRegistry.cs
+│   ├── IControllerAdapter.cs
+│   └── DualShock4Adapter.cs
+├── Calibration.cs
+├── CalibrationWindow.cs
 ├── Bridge.cs
 ├── Devices.cs
 ├── Engine.cs
@@ -233,6 +300,8 @@ StickLab-X/
 
 ## Roadmap
 
+Next planned release: Alpha 0.0.11 — Advanced Profile Management.
+
 - [x] Physical controller input
 - [x] Directional deadzones
 - [x] Hard Snap
@@ -242,12 +311,14 @@ StickLab-X/
 - [x] HIDMaestro virtual controller
 - [x] Automatic HidHide integration
 - [x] Performance monitoring
-- [ ] Multi-controller architecture
+- [x] Modular controller adapter architecture
 - [ ] DualSense support
 - [ ] Xbox controller support
 - [ ] Bluetooth support
 - [ ] Advanced profile management
-- [ ] Controller calibration
+- [x] Controller calibration
+- [x] Independent circularity diagnostics
+- [ ] Custom response curve editor
 - [ ] Historical performance graphs
 - [ ] End-to-end latency validation
 - [ ] Crash recovery
@@ -266,10 +337,16 @@ StickLab-X/
 | Alpha 0.0.6 | HIDMaestro virtual output |
 | Alpha 0.0.7 | Automatic HidHide integration |
 | Alpha 0.0.8 | Performance monitoring and optimization |
+| Alpha 0.0.9 | Modular controller adapter architecture |
+| Alpha 0.0.10 | Analog stick calibration system |
+| Alpha 0.0.10 HF1 | Calibration UI refinement and circularity diagnostics |
 
 ## Development Status
 
 StickLab X is currently in active alpha development.
+
+Alpha 0.0.10 passed 14/14 functional checks and HF1 passed 13/13
+functional checks on the tested DualShock 4 V2 USB setup.
 
 Some features may be experimental, and controller
 compatibility may vary between devices.
