@@ -70,6 +70,8 @@ public class MainWindow : Window
     // ==========================================
 
     readonly Bridge bridge = new();
+    readonly PerformanceHistory history = new();
+    PerformanceWindow? performanceWindow;
     ProfileManager? profiles;
     readonly TextBlock profileStatus = new();
     readonly TextBlock curveStatus = new();
@@ -159,7 +161,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "StickLab X - Alpha 0.0.12";
+        Title = "StickLab X - Alpha 0.0.13";
 
         Width = 1450;
         Height = 850;
@@ -194,6 +196,7 @@ public class MainWindow : Window
         Closing += (_, e) =>
         {
             if (!ConfirmProfileChanges()) { e.Cancel = true; return; }
+            performanceWindow?.Close();
             timer.Stop();
             virtualOutput?.Dispose();
             cancel?.Cancel();
@@ -545,6 +548,7 @@ public class MainWindow : Window
         virtualOutput = new VirtualOutput(bridge, virtualButton);
 
         actions.Children.Add(virtualButton);
+        actions.Children.Add(MakeButton("Performance", OpenPerformance));
 
         var branding = new StackPanel();
 
@@ -564,7 +568,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "ALPHA 0.0.12",
+            "ALPHA 0.0.13",
             11,
             MutedColor
         );
@@ -1615,6 +1619,14 @@ public class MainWindow : Window
         }
     }
 
+    void OpenPerformance()
+    {
+        if (performanceWindow != null) { performanceWindow.Activate(); return; }
+        performanceWindow = new PerformanceWindow(bridge, history) { Owner = this };
+        performanceWindow.Closed += (_, _) => performanceWindow = null;
+        performanceWindow.Show();
+    }
+
     void OpenHidHide()
     {
         try
@@ -2016,6 +2028,7 @@ public class MainWindow : Window
             {
                 lastPerformanceRefresh = now;
                 var p = bridge.Performance.Read();
+                history.Add(bridge, p);
                 metrics.Text = $"Physical: {p.PhysicalHz:F1} Hz | Virtual submissions: {p.VirtualHz:F1}/s | Virtual: {mode}\n" +
                     $"Engine + decode: {p.EngineMean:F2} µs | Submit: {p.SubmitMean:F2} µs | Internal: {p.TotalMean:F2} µs | P95: {p.P95:F2} | P99: {p.P99:F2} | Max: {p.Max:F2} µs\n" +
                     $"Interval jitter (SD): {p.Jitter:F3} ms | Reports: {Interlocked.Read(ref bridge.ReceivedReports)} | Invalid: {Interlocked.Read(ref bridge.InvalidReports)} | Submit errors: {p.Errors} | Window: {p.Count}";
@@ -2024,6 +2037,12 @@ public class MainWindow : Window
         else
         {
             metrics.Text = "Waiting for physical controller...";
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(lastPerformanceRefresh, now).TotalMilliseconds >= 250)
+            {
+                lastPerformanceRefresh = now;
+                history.Add(bridge, bridge.Performance.Read());
+            }
         }
     }
 }
