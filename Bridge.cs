@@ -1,4 +1,3 @@
-
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -10,8 +9,11 @@ namespace StickLab;
 
 public sealed class Bridge
 {
-    public volatile Tuning Left = new();
-    public volatile Tuning Right = new();
+    volatile StickPair pair = new(new Tuning(), new Tuning());
+    public StickPair Tunings => pair;
+    public void SetTunings(StickPair value) => pair = value;
+    public Tuning Left { get => pair.Left; set => pair = pair with { Left = value }; }
+    public Tuning Right { get => pair.Right; set => pair = pair with { Right = value }; }
     public volatile CalibrationSettings Calibration = new();
     public volatile CalibrationCapture? Capture;
 
@@ -303,8 +305,9 @@ public sealed class Bridge
                     if (calibration.Left is { } lc) l = lc.Apply(x, y);
                     if (calibration.Right is { } rc) r = rc.Apply(rx, ry);
                 }
-                var left = Left.Apply(l.Item1, l.Item2);
-                var right = Right.Apply(r.Item1, r.Item2);
+                var tuning = Tunings;
+                var left = tuning.Left.Apply(l.Item1, l.Item2);
+                var right = tuning.Right.Apply(r.Item1, r.Item2);
 
                 long engineEnd = Stopwatch.GetTimestamp();
                 double engineUs = Stopwatch.GetElapsedTime(start, engineEnd).TotalMicroseconds;

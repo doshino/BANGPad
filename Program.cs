@@ -1,4 +1,3 @@
-
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -71,6 +70,8 @@ public class MainWindow : Window
     // ==========================================
 
     readonly Bridge bridge = new();
+    ProfileManager? profiles;
+    readonly TextBlock profileStatus = new();
     VirtualOutput? virtualOutput;
     string physicalModel = "";
 
@@ -157,7 +158,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "StickLab X - Alpha 0.0.10 HF1";
+        Title = "StickLab X - Alpha 0.0.11";
 
         Width = 1450;
         Height = 850;
@@ -176,6 +177,8 @@ public class MainWindow : Window
 
         try { bridge.Calibration = CalibrationSettings.Load(); }
         catch (Exception ex) { MessageBox.Show("Calibration ignored: " + ex.Message); }
+        try { profiles = new ProfileManager(); bridge.SetTunings(profiles.Active.Pair); }
+        catch (Exception ex) { MessageBox.Show("Profiles unavailable: " + ex.Message); }
         CreateStyles();
         CreateInterface();
 
@@ -187,8 +190,9 @@ public class MainWindow : Window
 
         Loaded += (_, _) => Connect();
 
-        Closing += (_, _) =>
+        Closing += (_, e) =>
         {
+            if (!ConfirmProfileChanges()) { e.Cancel = true; return; }
             timer.Stop();
             virtualOutput?.Dispose();
             cancel?.Cancel();
@@ -559,7 +563,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "ALPHA 0.0.10 HF1",
+            "ALPHA 0.0.11",
             11,
             MutedColor
         );
@@ -576,6 +580,9 @@ public class MainWindow : Window
         branding.Children.Add(status);
         calibrationStatus.Foreground = MutedColor;
         branding.Children.Add(calibrationStatus);
+        profileStatus.Foreground = MutedColor;
+        branding.Children.Add(profileStatus);
+        RefreshProfileStatus();
 
         // FOOTER
 
@@ -939,7 +946,7 @@ public class MainWindow : Window
         );
 
         profileButtons.Children.Add(
-            MakeButton("Load Profile", LoadProfile)
+            MakeButton("Manage Profiles", LoadProfile)
         );
 
         tuningPanel.Children.Add(profileButtons);
@@ -1448,6 +1455,7 @@ public class MainWindow : Window
             bridge.Left = tuning;
         else
             bridge.Right = tuning;
+        RefreshProfileStatus();
     }
 
     void ResetSettings()
@@ -1463,63 +1471,48 @@ public class MainWindow : Window
             bridge.Right = tuning;
 
         Load();
+        RefreshProfileStatus();
     }
 
     // ==========================================
     // PROFILES
     // ==========================================
 
+    void RefreshProfileStatus()
+    {
+        profileStatus.Text = profiles == null ? "Profiles unavailable" :
+            "Profile: " + profiles.Active.Name + (profiles.Active.Pair != bridge.Tunings ? " * (unsaved)" : "");
+    }
+
+    bool ConfirmProfileChanges()
+    {
+        if (profiles == null || profiles.Active.Pair == bridge.Tunings) return true;
+        var result = MessageBox.Show(this, "Save changes to the active profile?", "Profiles", MessageBoxButton.YesNoCancel);
+        if (result == MessageBoxResult.Cancel) return false;
+        if (result == MessageBoxResult.No) return true;
+        try { profiles.Save(bridge.Tunings); RefreshProfileStatus(); return true; }
+        catch (Exception ex) { MessageBox.Show(ex.Message); return false; }
+    }
+
     void SaveProfile()
     {
-        try
-        {
-            string json = JsonSerializer.Serialize(
-                new[]
-                {
-                    bridge.Left,
-                    bridge.Right
-                },
+        try { if (profiles == null) throw new InvalidOperationException("Profiles unavailable."); profiles.Save(bridge.Tunings); RefreshProfileStatus(); }
+        catch (Exception ex) { MessageBox.Show(ex.Message); }
+    }
 
-                new JsonSerializerOptions
-                {
-                    WriteIndented = true
-                }
-            );
-
-            File.WriteAllText("profile.json", json);
-
-            MessageBox.Show(
-                "Profile saved.",
-                "StickLab"
-            );
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(ex.Message);
-        }
+    bool ActivateProfile(Guid id)
+    {
+        if (profiles == null || !ConfirmProfileChanges()) return false;
+        profiles.Activate(id);
+        bridge.SetTunings(profiles.Active.Pair);
+        Load(); RefreshProfileStatus(); return true;
     }
 
     void LoadProfile()
     {
-        try
-        {
-            var profile =
-                JsonSerializer.Deserialize<Tuning[]>(
-                    File.ReadAllText("profile.json")
-                );
-
-            if (profile?.Length != 2)
-                return;
-
-            bridge.Left = profile[0];
-            bridge.Right = profile[1];
-
-            Load();
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(ex.Message);
-        }
+        if (profiles == null) { MessageBox.Show("Profiles unavailable."); return; }
+        new ProfileWindow(profiles, () => bridge.Tunings, ActivateProfile, SaveProfile) { Owner = this }.ShowDialog();
+        RefreshProfileStatus();
     }
 
     // ==========================================
