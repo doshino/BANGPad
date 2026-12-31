@@ -1,9 +1,13 @@
-# StickLab X
+<p align="center"><img src="docs/images/logo.png" width="160" alt="BANGPad logo"></p>
+
+# BANGPad
+
+Formerly known as StickLab X.
 
 Advanced controller deadzone customization and low-latency
 virtual controller software for Windows.
 
-![Version](https://img.shields.io/badge/version-0.0.13--alpha-orange)
+![Version](https://img.shields.io/badge/version-0.1.0--beta-red)
 ![Platform](https://img.shields.io/badge/platform-Windows-blue)
 ![Language](https://img.shields.io/badge/language-C%23-512BD4)
 ![Framework](https://img.shields.io/badge/.NET-10-512BD4)
@@ -11,11 +15,11 @@ virtual controller software for Windows.
 
 ## Overview
 
-StickLab X is a controller input customization tool designed
+BANGPad is a controller input customization tool designed
 for players who demand greater precision, flexibility,
 and minimal processing overhead.
 
-Unlike traditional deadzone tools, StickLab X provides
+Unlike traditional deadzone tools, BANGPad provides
 independent directional deadzones, customizable input
 geometry, response curves, and real-time input visualization.
 
@@ -133,13 +137,23 @@ report handling from calibration and deadzone processing.
 
 ### Main interface
 
-![StickLab X Interface](docs/images/interface.png)
+![BANGPad Interface](docs/images/interface.png)
 
-### Analog stick calibration (Alpha 0.0.10 HF1)
+### Analog stick calibration (Beta 0.1.0)
 
-![StickLab X Calibration](docs/images/calibration.png)
+![BANGPad Calibration](docs/images/calibration.png)
+
+### Custom response curve editor
+
+![Response Curve Editor](docs/images/response-curve.png)
+
+### Performance analytics
+
+![Performance Analytics](docs/images/performance.png)
 
 ## Performance
+
+The Beta analytics screenshot shows physical input only (virtual output off): approximately 250 Hz, 33,412 reports, zero invalid reports and zero submission errors. The sampled-window mean internal time was 2.97 µs, with an observed peak of 1,188.50 µs. This is an illustrative session, not a controlled benchmark or end-to-end latency measurement.
 
 Measured on Alpha 0.0.10 using an original DualShock 4 V2 over USB,
 before the HF1 interface refinement.
@@ -200,7 +214,7 @@ using the right stick of the tested DualShock 4 V2:
 | Calibrated radial error | 0.92% |
 | Relative error reduction | 84.27% |
 
-The screenshot captures a test in progress. The left stick had no
+The historical Alpha 0.0.10 HF1 measurement was captured during a test in progress; the current Beta calibration screenshot above is not that measurement. The left stick had no
 rotation samples in this test. These results are specific to the tested
 controller and are not a guarantee of identical correction on other devices.
 The diagnostic samples the live input through the UI, independently of the
@@ -225,7 +239,7 @@ flowchart TD
     A[Physical Controller] --> B[HID Input Reader]
     B --> J[Controller Adapter]
     J --> K[Optional Calibration Engine]
-    K --> C[StickLab Deadzone Engine]
+    K --> C[BANGPad Deadzone Engine]
     J --> L[Calibration Visualizer]
     K --> L
     C --> R[Response Curve Stage]
@@ -294,8 +308,8 @@ History is bounded in memory and CSV files are written only on demand.
 Clone the repository:
 
 ```powershell
-git clone https://github.com/Doshino/StickLab-X.git
-cd StickLab-X
+git clone https://github.com/Doshino/BANGPad.git
+cd BANGPad
 ```
 
 Place the required HIDMaestro library in:
@@ -318,7 +332,7 @@ dotnet build -c Release
 Run the executable:
 
 ```powershell
-.\bin\Release\net10.0-windows\StickLab.exe
+.\bin\Release\net10.0-windows\BANGPad.exe
 ```
 
 Accept the administrator permission request.
@@ -326,10 +340,10 @@ Accept the administrator permission request.
 ## Usage
 
 1. Connect a supported controller.
-2. Launch StickLab X.
+2. Launch BANGPad.
 3. Configure the desired deadzones and response curves.
 4. Enable Virtual Output.
-5. Allow StickLab X to configure HidHide automatically.
+5. Allow BANGPad to configure HidHide automatically.
 6. Launch your game.
 
 Disable Virtual Output to restore normal physical
@@ -340,7 +354,7 @@ controller visibility.
 1. Select **LEFT STICK** or **RIGHT STICK** in the main interface.
 2. Open **Edit Response Curve** in the Response Curve section.
 3. Choose **Exponent**, **Linear**, **Precision**, **Aggressive**, or **Custom**.
-4. Drag the three orange control points vertically to customize the response.
+4. Drag the three red control points vertically to customize the response.
 5. Observe the live raw input and final output magnitude readouts.
 6. Click **Apply** to retain the changes, or **Cancel** to restore the previous curve.
 7. Click **Save Profile** to persist the curve in the active profile.
@@ -371,15 +385,17 @@ An asterisk beside the active profile indicates unsaved changes. The last
 saved active profile is restored at startup. Profile activation does not
 require restarting the virtual controller.
 
+Existing profiles and calibration files are copied from `%LOCALAPPDATA%/StickLab X` on first use when the corresponding BANGPad file does not exist. Original files are retained.
+
 Profiles and calibration are stored separately:
 
 ```text
-%LOCALAPPDATA%/StickLab X/
+%LOCALAPPDATA%/BANGPad/
 ├── profiles.json
 └── calibration.json
 ```
 
-On first initialization, if no profile store exists, StickLab creates a
+On first initialization, if no profile store exists, BANGPad creates a
 Default profile and imports a valid legacy `profile.json` if found in the
 working directory or executable directory. The legacy file is left intact.
 Imported profiles require unique names; calibration is not included in
@@ -396,7 +412,7 @@ profile exports.
 7. Enable calibration and use **Start circularity test** to compare physical and corrected input. Rotate slowly and finish the test when sampling is complete.
 
 Calibration is stored separately from tuning settings in
-`%LOCALAPPDATA%/StickLab X/calibration.json`. The global calibration toggle
+`%LOCALAPPDATA%/BANGPad/calibration.json`. The global calibration toggle
 can disable correction without deleting saved data. Calibration is not yet
 bound to an individual controller serial number.
 
@@ -419,13 +435,20 @@ or the entire session. Reset does not reset the underlying HID report loop.
 ## Project Structure
 
 ```text
-StickLab-X/
+BANGPad/
 ├── lib/
 │   └── HIDMaestro.Core.dll
 ├── docs/
 │   └── images/
+│       ├── logo.png
 │       ├── interface.png
-│       └── calibration.png
+│       ├── calibration.png
+│       ├── response-curve.png
+│       └── performance.png
+├── Assets/
+│   ├── BANGPad.png
+│   └── BANGPad.ico
+├── AppStorage.cs
 ├── Controllers/
 │   ├── ControllerState.cs
 │   ├── ControllerRegistry.cs
@@ -455,7 +478,7 @@ StickLab-X/
 
 ## Roadmap
 
-Next planned release: Alpha 0.0.14 — Crash Recovery & Safety.
+Current milestone: Beta 0.1.0 — distribution preparation.
 
 - [x] Physical controller input
 - [x] Directional deadzones
@@ -477,17 +500,18 @@ Next planned release: Alpha 0.0.14 — Crash Recovery & Safety.
 - [x] Historical performance graphs
 - [x] Session analytics and CSV export
 - [ ] End-to-end latency validation
-- [ ] Crash recovery
 - [ ] Force feedback forwarding
 - [ ] Standalone installer
-- [ ] Beta release
+- [x] Beta functional validation and rebranding
+- [ ] Portable Windows x64 distribution
+- [ ] Clean installation test
+- [ ] Public beta release
 
 ### Upcoming milestones
 
 | Release | Planned focus |
 |---|---|
-| Alpha 0.0.14 | Crash Recovery & Safety |
-| Beta 0.1.0 | First beta release |
+| Beta 0.1.0 | Portable package, dependency review, clean installation test, and release |
 
 ## Version History
 
@@ -506,10 +530,11 @@ Next planned release: Alpha 0.0.14 — Crash Recovery & Safety.
 | Alpha 0.0.11 | Advanced profile management and atomic stick tuning updates |
 | Alpha 0.0.12 | Interactive response curve editor and precomputed LUT |
 | Alpha 0.0.13 | Performance history, session analytics, and CSV export |
+| Beta 0.1.0 | BANGPad rebranding, red and black theme, application icon, and settings migration |
 
 ## Development Status
 
-StickLab X is currently in active alpha development.
+BANGPad is currently in beta development. Beta 0.1.0 passed 20/20 functional checks covering branding, controller operation, HidHide, tuning, analytics, settings migration, and persistence. Public distribution is pending dependency redistribution review and clean installation testing. No new controlled timing benchmark was recorded for the Beta.
 
 Alpha 0.0.10 passed 14/14 functional checks and HF1 passed 13/13
 functional checks on the tested DualShock 4 V2 USB setup.
@@ -563,4 +588,4 @@ Developed by [Doshino](https://github.com/Doshino).
 
 ---
 
-**StickLab X — Precision without compromise.**
+**BANGPad — Precision without compromise.**
