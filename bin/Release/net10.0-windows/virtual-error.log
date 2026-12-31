@@ -1,9 +1,0 @@
-System.UnauthorizedAccessException: HIDMaestro could not take its ownership claim: the token the call ran under does not have Administrators enabled, which the claim requires. Run the program elevated.
-   at HIDMaestro.Internal.MachineClaims.EnsureOwner()
-   at HIDMaestro.Internal.ControllerLease.Acquire(Int32 slot, String identityKey, String backend, String profileId)
-   at HIDMaestro.HMContext.CreateUnderLease(Int32 slot, HMProfile profile, HMProfile presented, String identityKey, HMBackend backend)
-   at HIDMaestro.HMContext.CreateAtSlot(Int32 slot, HMProfile profile, String identityKey, HMBackend backend)
-   at HIDMaestro.HMContext.CreateController(HMProfile profile, String identityKey, HMBackend backend)
-   at HIDMaestro.HMContext.CreateController(HMProfile profile)
-   at StickLab.Bridge.VirtualDevice..ctor(String profile) in C:\Users\craft\Downloads\StickLab-Alpha-0.0.2\Bridge.cs:line 141
-   at StickLab.Bridge.ReadLoop(String path, String profile, CancellationToken ct) in C:\Users\craft\Downloads\StickLab-Alpha-0.0.2\Bridge.cs:line 284
