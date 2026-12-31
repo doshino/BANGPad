@@ -1,0 +1,33 @@
+# Build artifacts
+bin/
+obj/
+out/
+publish/
+
+# IDE
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Logs and temporary files
+*.log
+*.pdb
+*.tmp
+*.bak
+
+# Local settings
+profile.json
+calibration.json
+
+# External dependencies
+lib/*.dll
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# Secrets
+.env
+*.pfx
+*.snk
