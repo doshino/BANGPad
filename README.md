@@ -1,0 +1,10 @@
+# StickLab X Alpha 0.0.2 — código experimental
+Windows x64, .NET 10 SDK. Baixe HIDMaestro.Core.dll e dependências da mesma release em https://github.com/hifihedgehog/HIDMaestro/releases e coloque em lib. Execute `dotnet build -c Release` e `dotnet run -c Release` em terminal administrador. Não compilado neste ambiente.
+
+Modo demonstração: arraste no gráfico. Branco = entrada, laranja = saída. Y positivo para baixo. Up/Down reduzem componente horizontal proporcionalmente à deflexão vertical. Left/Right fazem o inverso. Perfis JSON locais.
+
+Espelho experimental: apenas relatórios USB Sony de 64 bytes, ID 01. Informe manualmente o caminho da interface HID física (por exemplo obtido com ferramenta de enumeração HID) e selecione o perfil correspondente. DS4 v1 e DualSense são candidatos; não há validação automática de VID/PID, nem suporte DS4 v2, Xbox ou Bluetooth nesta versão. Nunca selecione um dispositivo virtual como entrada. O relatório é copiado e somente quatro bytes dos sticks são alterados. O formato de destino deve ser idêntico; verifique a versão do SDK. Não há encaminhamento de vibração, áudio ou feature reports. A identidade depende do perfil. Não há garantia de compatibilidade com jogos.
+
+HidHide: instale de https://github.com/nefarius/HidHide/releases. Primeiro teste o espelho em joy.cpl. Depois autorize o executável StickLab no cliente HidHide, selecione apenas o dispositivo físico e habilite a ocultação. Não oculte o virtual. Desative a ocultação antes de encerrar ou em caso de falha. O botão apenas tenta abrir o cliente instalado; não altera configurações automaticamente.
+
+Métrica: tempo após leitura até retorno do SubmitRawReport, inclui transformação e envio SDK, não é latência fim a fim. A interface atualiza a 33 ms, separada da leitura. Sem Sleep no loop; ainda há alocação de amostra e nenhuma medição real em hardware. Não há binário nem drivers incluídos. SDK API baseada em https://github.com/hifihedgehog/HIDMaestro/blob/master/example/SdkDemo/Program.cs.
