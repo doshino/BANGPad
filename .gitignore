@@ -31,3 +31,4 @@ Desktop.ini
 .env
 *.pfx
 *.snk
+*.log
