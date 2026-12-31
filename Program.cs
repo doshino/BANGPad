@@ -156,7 +156,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "StickLab X - Alpha 0.0.8";
+        Title = "StickLab X - Alpha 0.0.9";
 
         Width = 1450;
         Height = 850;
@@ -550,7 +550,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "ALPHA 0.0.8",
+            "ALPHA 0.0.9",
             11,
             MutedColor
         );
@@ -1528,7 +1528,7 @@ public class MainWindow : Window
             if (devices.Length == 0)
             {
                 status.Text =
-                    "No DualShock 4 USB detected.";
+                    "No supported physical controller detected.";
 
                 status.Foreground = AccentColor;
 
@@ -1538,11 +1538,8 @@ public class MainWindow : Window
             string devicePath = devices[0];
             virtualOutput?.SetPhysicalPath(devicePath);
 
-            string model = devicePath
-                .ToLowerInvariant()
-                .Contains("pid_09cc")
-                    ? "DualShock 4 V2"
-                    : "DualShock 4 V1";
+            var adapter = ControllerRegistry.Resolve(devicePath);
+            string model = adapter.Model;
 
             physicalModel = model;
             cancel = new CancellationTokenSource();
@@ -1550,7 +1547,7 @@ public class MainWindow : Window
             connected = true;
 
             status.Text =
-                $"● {model} | USB | Physical Input";
+                $"● {model} | {adapter.Connection} | Physical Input";
 
             status.Foreground = GreenColor;
 

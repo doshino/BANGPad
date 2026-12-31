@@ -1,0 +1,22 @@
+using System;
+
+namespace StickLab;
+
+public static class ControllerRegistry
+{
+    static readonly IControllerAdapter[] adapters =
+    {
+        new DualShock4Adapter(true),
+        new DualShock4Adapter(false)
+    };
+
+    public static IControllerAdapter? Find(string path)
+    {
+        foreach (var adapter in adapters)
+            if (adapter.Matches(path)) return adapter;
+        return null;
+    }
+
+    public static IControllerAdapter Resolve(string path) => Find(path)
+        ?? throw new NotSupportedException("Unsupported physical controller.");
+}

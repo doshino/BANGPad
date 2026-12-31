@@ -220,25 +220,12 @@ public static class Devices
                             IntPtr.Add(buffer, 4)
                         ) ?? "";
 
-                    string lower =
-                        path.ToLowerInvariant();
-
                     log.Add($"HID: {path}");
-
-                    bool sony =
-                        lower.Contains("vid_054c");
-
-                    bool ds4 =
-                        lower.Contains("pid_05c4") ||
-                        lower.Contains("pid_09cc");
-
-                    bool bluetooth =
-                        lower.Contains("bth");
-
-                    if (!sony || !ds4 || bluetooth || !physical.ContainsKey(path))
+                    var adapter = ControllerRegistry.Find(path);
+                    if (adapter == null || !physical.ContainsKey(path))
                         continue;
 
-                    log.Add("  DualShock 4 candidate");
+                    log.Add($"  {adapter.Model} candidate");
 
                     using var handle = Open(path);
 

@@ -41,46 +41,8 @@ public sealed class Bridge
     public long ReceivedReports;
     public long InvalidReports;
 
-    static double Decode(byte value)
-    {
-        return value >= 128
-            ? (value - 128) / 127.0
-            : (value - 128) / 128.0;
-    }
-
-    static byte Encode(double value)
-    {
-        value = Math.Clamp(value, -1, 1);
-
-        return (byte)Math.Clamp(
-            Math.Round(
-                128 + value * (value >= 0 ? 127 : 128)
-            ),
-            0,
-            255
-        );
-    }
-
-    public static string DetectProfile(string path)
-    {
-        if (path.Contains(
-            "pid_09cc",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return "dualshock-4-v2";
-        }
-
-        if (path.Contains(
-            "pid_05c4",
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return "dualshock-4-v1-full";
-        }
-
-        throw new NotSupportedException(
-            "Unsupported physical controller."
-        );
-    }
+    public static string DetectProfile(string path) =>
+        ControllerRegistry.Resolve(path).Profile;
 
     public void SetVirtualOutput(bool enabled)
     {
@@ -180,6 +142,7 @@ public sealed class Bridge
         string profile,
         CancellationToken ct)
     {
+        var adapter = ControllerRegistry.Resolve(path);
         VirtualDevice? virtualPad = null;
 
         PhysicalConnected = false;
@@ -230,7 +193,7 @@ public sealed class Bridge
             using var stream = new FileStream(
                 handle,
                 FileAccess.Read,
-                64,
+                adapter.ReportLength,
                 true
             );
 
@@ -238,8 +201,8 @@ public sealed class Bridge
 
             Status = "Physical input active";
 
-            byte[] report = new byte[64];
-            byte[] payload = new byte[63];
+            byte[] report = new byte[adapter.ReportLength];
+            byte[] payload = new byte[adapter.PayloadLength];
 
             long previous = 0;
             double hz = 0;
@@ -260,7 +223,7 @@ public sealed class Bridge
                     );
                 }
 
-                if (count != 64 || report[0] != 0x01)
+                if (!adapter.IsValidReport(report, count))
                 {
                     Interlocked.Increment(
                         ref InvalidReports
@@ -323,11 +286,9 @@ public sealed class Bridge
 
                 // Physical axes
 
-                double x = Decode(report[1]);
-                double y = Decode(report[2]);
-
-                double rx = Decode(report[3]);
-                double ry = Decode(report[4]);
+                var input = adapter.DecodeReport(report);
+                double x = input.X, y = input.Y;
+                double rx = input.RX, ry = input.RY;
 
                 // Deadzone engine
 
@@ -347,19 +308,8 @@ public sealed class Bridge
                 {
                     try
                     {
-                        Buffer.BlockCopy(
-                            report,
-                            1,
-                            payload,
-                            0,
-                            63
-                        );
-
-                        payload[0] = Encode(left.x);
-                        payload[1] = Encode(left.y);
-
-                        payload[2] = Encode(right.x);
-                        payload[3] = Encode(right.y);
+                        adapter.WritePayload(report, payload,
+                            new ControllerState(left.x, left.y, right.x, right.y));
 
                         long submitStart = Stopwatch.GetTimestamp();
                         virtualPad.Submit(payload);
