@@ -12,6 +12,8 @@ public sealed class Bridge
 {
     public volatile Tuning Left = new();
     public volatile Tuning Right = new();
+    public volatile CalibrationSettings Calibration = new();
+    public volatile CalibrationCapture? Capture;
 
     public readonly record struct Sample(
         double X,
@@ -292,8 +294,17 @@ public sealed class Bridge
 
                 // Deadzone engine
 
-                var left = Left.Apply(x, y);
-                var right = Right.Apply(rx, ry);
+                Capture?.Add(input);
+                var calibration = Calibration;
+                var l = (x, y);
+                var r = (rx, ry);
+                if (calibration.Enabled)
+                {
+                    if (calibration.Left is { } lc) l = lc.Apply(x, y);
+                    if (calibration.Right is { } rc) r = rc.Apply(rx, ry);
+                }
+                var left = Left.Apply(l.Item1, l.Item2);
+                var right = Right.Apply(r.Item1, r.Item2);
 
                 long engineEnd = Stopwatch.GetTimestamp();
                 double engineUs = Stopwatch.GetElapsedTime(start, engineEnd).TotalMicroseconds;

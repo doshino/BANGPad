@@ -156,7 +156,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "StickLab X - Alpha 0.0.9";
+        Title = "StickLab X - Alpha 0.0.10";
 
         Width = 1450;
         Height = 850;
@@ -173,6 +173,8 @@ public class MainWindow : Window
         FontFamily = new FontFamily("Segoe UI");
         FontSize = 13;
 
+        try { bridge.Calibration = CalibrationSettings.Load(); }
+        catch (Exception ex) { MessageBox.Show("Calibration ignored: " + ex.Message); }
         CreateStyles();
         CreateInterface();
 
@@ -521,6 +523,12 @@ public class MainWindow : Window
             MakeButton("HidHide", OpenHidHide)
         );
 
+        actions.Children.Add(MakeButton("Calibration", () =>
+        {
+            if (!bridge.PhysicalConnected) { MessageBox.Show("Connect a controller first."); return; }
+            new CalibrationWindow(bridge) { Owner = this }.ShowDialog();
+        }));
+
         var virtualButton = MakeButton(
             "Virtual Output: OFF",
             () => { }
@@ -550,7 +558,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "ALPHA 0.0.9",
+            "ALPHA 0.0.10",
             11,
             MutedColor
         );
