@@ -3,7 +3,7 @@
 Advanced controller deadzone customization and low-latency
 virtual controller software for Windows.
 
-![Version](https://img.shields.io/badge/version-0.0.10--alpha%20HF1-orange)
+![Version](https://img.shields.io/badge/version-0.0.11--alpha-orange)
 ![Platform](https://img.shields.io/badge/platform-Windows-blue)
 ![Language](https://img.shields.io/badge/language-C%23-512BD4)
 ![Framework](https://img.shields.io/badge/.NET-10-512BD4)
@@ -37,7 +37,7 @@ report handling from calibration and deadzone processing.
 - Directional Hard Snap.
 - Customizable outer deadzone threshold.
 - Adjustable response curves.
-- Save and load configuration profiles.
+- Save and load named configuration profiles.
 
 ### Inner Deadzone Shapes
 
@@ -70,6 +70,18 @@ report handling from calibration and deadzone processing.
 - Side-by-side physical and calibrated input visualization.
 - Independent circularity test with before/after radial error measurements.
 - Software-only correction; no controller firmware modifications.
+
+### Advanced Profile Management
+
+- Create, rename, duplicate, and delete named profiles.
+- Independent left and right stick tuning in each profile.
+- Import and export individual profiles as JSON.
+- Switch profiles without restarting virtual output.
+- Active profile indicator and unsaved-change detection.
+- Save, discard, or cancel when switching profiles or closing the application with unsaved changes.
+- Restore the last active saved profile at startup.
+- Automatic Default profile creation and legacy profile migration on first initialization.
+- Calibration remains independent of tuning profiles.
 
 ### Virtual Controller
 
@@ -132,6 +144,11 @@ report delivery to a game. Results may vary by system and configuration.
 HF1 retained the calibration algorithm; its active circularity-test UI
 has not been separately benchmarked.
 
+Alpha 0.0.11 passed functional validation with approximately 250 Hz physical
+report rate, zero invalid reports, and zero submission errors on the tested
+setup. Detailed timing benchmarks were not repeated for this release; the
+numbers above remain historical Alpha 0.0.10 measurements.
+
 ## Calibration Results
 
 Example independent circularity measurement from Alpha 0.0.10 HF1,
@@ -178,10 +195,14 @@ flowchart TD
     B --> H[Performance Monitor]
     D --> H
     I[HidHide Manager] -.-> A
+    M[Profile Manager] --> N[Atomic Stick Tuning Pair]
+    N --> C
 ```
 
 Device-specific adapters decode and encode controller reports. Calibration
-is applied before deadzones, and can be disabled.
+is applied before deadzones, and can be disabled. Each report uses a single
+snapshot of the left and right tuning pair. Profile persistence runs outside
+the HID input loop.
 
 The input processing engine is separated from the graphical
 interface and device-hiding operations to minimize
@@ -253,6 +274,33 @@ Accept the administrator permission request.
 Disable Virtual Output to restore normal physical
 controller visibility.
 
+### Managing profiles
+
+1. Open **Manage Profiles** in the Profiles section.
+2. Enter a unique name and click **New from current** to create a profile from the current tuning settings.
+3. Select a profile and click **Activate** to apply it to both sticks.
+4. Adjust tuning and click **Save Profile** in the main window or **Save active** in the manager to persist changes.
+5. Use **Duplicate**, **Rename**, **Delete**, **Import JSON**, or **Export JSON** as needed.
+
+The active profile cannot be deleted until another profile is activated.
+An asterisk beside the active profile indicates unsaved changes. The last
+saved active profile is restored at startup. Profile activation does not
+require restarting the virtual controller.
+
+Profiles and calibration are stored separately:
+
+```text
+%LOCALAPPDATA%/StickLab X/
+├── profiles.json
+└── calibration.json
+```
+
+On first initialization, if no profile store exists, StickLab creates a
+Default profile and imports a valid legacy `profile.json` if found in the
+working directory or executable directory. The legacy file is left intact.
+Imported profiles require unique names; calibration is not included in
+profile exports.
+
 ### Analog stick calibration
 
 1. Disable Virtual Output and open **Calibration**.
@@ -290,6 +338,9 @@ StickLab-X/
 ├── Engine.cs
 ├── HidHideManager.cs
 ├── PerformanceMonitor.cs
+├── Profile.cs
+├── ProfileManager.cs
+├── ProfileWindow.cs
 ├── Program.cs
 ├── VirtualOutput.cs
 ├── StickLab.csproj
@@ -300,7 +351,7 @@ StickLab-X/
 
 ## Roadmap
 
-Next planned release: Alpha 0.0.11 — Advanced Profile Management.
+Next planned release: Alpha 0.0.12 — Custom Response Curve Editor.
 
 - [x] Physical controller input
 - [x] Directional deadzones
@@ -315,7 +366,7 @@ Next planned release: Alpha 0.0.11 — Advanced Profile Management.
 - [ ] DualSense support
 - [ ] Xbox controller support
 - [ ] Bluetooth support
-- [ ] Advanced profile management
+- [x] Advanced profile management
 - [x] Controller calibration
 - [x] Independent circularity diagnostics
 - [ ] Custom response curve editor
@@ -325,6 +376,15 @@ Next planned release: Alpha 0.0.11 — Advanced Profile Management.
 - [ ] Force feedback forwarding
 - [ ] Standalone installer
 - [ ] Beta release
+
+### Upcoming milestones
+
+| Release | Planned focus |
+|---|---|
+| Alpha 0.0.12 | Custom Response Curve Editor |
+| Alpha 0.0.13 | Performance History & Analytics |
+| Alpha 0.0.14 | Crash Recovery & Safety |
+| Beta 0.1.0 | First beta release |
 
 ## Version History
 
@@ -340,6 +400,7 @@ Next planned release: Alpha 0.0.11 — Advanced Profile Management.
 | Alpha 0.0.9 | Modular controller adapter architecture |
 | Alpha 0.0.10 | Analog stick calibration system |
 | Alpha 0.0.10 HF1 | Calibration UI refinement and circularity diagnostics |
+| Alpha 0.0.11 | Advanced profile management and atomic stick tuning updates |
 
 ## Development Status
 
@@ -347,6 +408,16 @@ StickLab X is currently in active alpha development.
 
 Alpha 0.0.10 passed 14/14 functional checks and HF1 passed 13/13
 functional checks on the tested DualShock 4 V2 USB setup.
+
+Alpha 0.0.11 passed 19/19 functional checks, covering compilation, profile
+creation and management, JSON import/export, independent stick settings,
+profile switching with virtual output enabled, unsaved-change detection,
+startup restoration, calibration, deadzones, HidHide, report rate, and
+report/submission error counters.
+
+Full performance benchmarks are reserved for changes to input processing,
+calibration, HID communication, virtual output, and beta milestones, or
+when functional checks reveal a performance regression.
 
 Some features may be experimental, and controller
 compatibility may vary between devices.
