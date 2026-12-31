@@ -3,7 +3,7 @@
 Advanced controller deadzone customization and low-latency
 virtual controller software for Windows.
 
-![Version](https://img.shields.io/badge/version-0.0.11--alpha-orange)
+![Version](https://img.shields.io/badge/version-0.0.12--alpha-orange)
 ![Platform](https://img.shields.io/badge/platform-Windows-blue)
 ![Language](https://img.shields.io/badge/language-C%23-512BD4)
 ![Framework](https://img.shields.io/badge/.NET-10-512BD4)
@@ -70,6 +70,18 @@ report handling from calibration and deadzone processing.
 - Side-by-side physical and calibrated input visualization.
 - Independent circularity test with before/after radial error measurements.
 - Software-only correction; no controller firmware modifications.
+
+### Custom Response Curve Editor
+
+- Interactive graph with three vertically draggable control points at 25%, 50%, and 75% input.
+- Exponent mode (0.2–3.0), Linear, Precision, Aggressive, and Custom options.
+- Smooth monotonic cubic interpolation with fixed endpoints at 0% and 100%.
+- Independent response curves for each stick.
+- Live preview, raw input and final output magnitude readouts.
+- Apply or cancel changes without restarting virtual output.
+- Curve settings saved and exported with named profiles.
+- Backward compatibility with exponent-only profiles.
+- Precomputed lookup table (LUT) with 1,025 samples per custom curve.
 
 ### Advanced Profile Management
 
@@ -149,6 +161,11 @@ report rate, zero invalid reports, and zero submission errors on the tested
 setup. Detailed timing benchmarks were not repeated for this release; the
 numbers above remain historical Alpha 0.0.10 measurements.
 
+Alpha 0.0.12 also passed functional checks at approximately 250 Hz, with
+zero invalid reports and zero submission errors reported during validation.
+No new detailed timing benchmark was recorded for the response curve editor;
+the LUT's actual processing cost has not been quantified.
+
 ## Calibration Results
 
 Example independent circularity measurement from Alpha 0.0.10 HF1,
@@ -188,21 +205,35 @@ flowchart TD
     K --> C[StickLab Deadzone Engine]
     J --> L[Calibration Visualizer]
     K --> L
-    C --> D[Modified HID Report]
+    C --> R[Response Curve Stage]
+    R --> D[Modified HID Report]
     D --> E[HIDMaestro Virtual Controller]
     E --> F[Game]
-    C --> G[Real-Time Visualizer]
+    R --> G[Real-Time Visualizer]
     B --> H[Performance Monitor]
     D --> H
     I[HidHide Manager] -.-> A
     M[Profile Manager] --> N[Atomic Stick Tuning Pair]
     N --> C
+    Q[Response Curve Editor] --> T[Precomputed LUT]
+    T --> R
 ```
 
 Device-specific adapters decode and encode controller reports. Calibration
 is applied before deadzones, and can be disabled. Each report uses a single
 snapshot of the left and right tuning pair. Profile persistence runs outside
 the HID input loop.
+
+The response curve is applied after inner and directional deadzones, outer
+shape processing, and outer threshold adjustment. It preserves the direction
+of the processed stick vector, using radial magnitude for Circular outer
+shape and maximum absolute axis magnitude otherwise.
+
+Custom curves use a 1,025-entry immutable lookup table generated when the
+curve is constructed, outside the HID loop. Runtime evaluation uses a table
+lookup and linear interpolation. The traditional exponent mode retains its
+original calculation. This design aims to limit processing overhead; it is
+not a measured latency improvement.
 
 The input processing engine is separated from the graphical
 interface and device-hiding operations to minimize
@@ -274,6 +305,29 @@ Accept the administrator permission request.
 Disable Virtual Output to restore normal physical
 controller visibility.
 
+### Editing response curves
+
+1. Select **LEFT STICK** or **RIGHT STICK** in the main interface.
+2. Open **Edit Response Curve** in the Response Curve section.
+3. Choose **Exponent**, **Linear**, **Precision**, **Aggressive**, or **Custom**.
+4. Drag the three orange control points vertically to customize the response.
+5. Observe the live raw input and final output magnitude readouts.
+6. Click **Apply** to retain the changes, or **Cancel** to restore the previous curve.
+7. Click **Save Profile** to persist the curve in the active profile.
+
+| Option | Behavior |
+|---|---|
+| Exponent | Traditional adjustable power curve |
+| Linear | Proportional magnitude response |
+| Precision | Reduced output for small movements |
+| Aggressive | Increased output for small movements |
+| Custom | User-defined monotonic response |
+
+The Precision and Aggressive presets use interpolated control points rather
+than exact power functions. The live readouts show raw physical input and
+final processed output, not isolated input and output of the curve stage.
+Older profiles without custom curve data retain their exponent behavior.
+
 ### Managing profiles
 
 1. Open **Manage Profiles** in the Profiles section.
@@ -342,6 +396,8 @@ StickLab-X/
 ├── ProfileManager.cs
 ├── ProfileWindow.cs
 ├── Program.cs
+├── ResponseCurve.cs
+├── ResponseCurveWindow.cs
 ├── VirtualOutput.cs
 ├── StickLab.csproj
 ├── app.manifest
@@ -351,7 +407,7 @@ StickLab-X/
 
 ## Roadmap
 
-Next planned release: Alpha 0.0.12 — Custom Response Curve Editor.
+Next planned release: Alpha 0.0.13 — Performance History & Analytics.
 
 - [x] Physical controller input
 - [x] Directional deadzones
@@ -369,7 +425,7 @@ Next planned release: Alpha 0.0.12 — Custom Response Curve Editor.
 - [x] Advanced profile management
 - [x] Controller calibration
 - [x] Independent circularity diagnostics
-- [ ] Custom response curve editor
+- [x] Custom response curve editor
 - [ ] Historical performance graphs
 - [ ] End-to-end latency validation
 - [ ] Crash recovery
@@ -381,7 +437,6 @@ Next planned release: Alpha 0.0.12 — Custom Response Curve Editor.
 
 | Release | Planned focus |
 |---|---|
-| Alpha 0.0.12 | Custom Response Curve Editor |
 | Alpha 0.0.13 | Performance History & Analytics |
 | Alpha 0.0.14 | Crash Recovery & Safety |
 | Beta 0.1.0 | First beta release |
@@ -401,6 +456,7 @@ Next planned release: Alpha 0.0.12 — Custom Response Curve Editor.
 | Alpha 0.0.10 | Analog stick calibration system |
 | Alpha 0.0.10 HF1 | Calibration UI refinement and circularity diagnostics |
 | Alpha 0.0.11 | Advanced profile management and atomic stick tuning updates |
+| Alpha 0.0.12 | Interactive response curve editor and precomputed LUT |
 
 ## Development Status
 
@@ -415,9 +471,16 @@ profile switching with virtual output enabled, unsaved-change detection,
 startup restoration, calibration, deadzones, HidHide, report rate, and
 report/submission error counters.
 
-Full performance benchmarks are reserved for changes to input processing,
-calibration, HID communication, virtual output, and beta milestones, or
-when functional checks reveal a performance regression.
+Alpha 0.0.12 passed 25/25 functional checks, covering the editor, presets,
+custom control points, live preview, apply/cancel, independent stick curves,
+profile persistence and compatibility, JSON import/export, virtual output,
+calibration, deadzones, HidHide, report rate, and error counters.
+
+Functional validation is performed for each release. Detailed performance
+benchmarks are prioritized for input processing, calibration, HID communication,
+virtual output, and beta milestones, or when a regression is suspected.
+For Alpha 0.0.12, functional validation was accepted without additional
+recorded timing benchmarks.
 
 Some features may be experimental, and controller
 compatibility may vary between devices.
