@@ -1,5 +1,7 @@
 <p align="center"><img src="docs/images/logo.png" width="160" alt="BANGPad logo"></p>
 
+[![Download BANGPad](https://img.shields.io/badge/DOWNLOAD-BANGPad%20Beta%200.1.0-FF3333?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Doshino/BANGPad/releases/download/v0.1.0-beta/BANGPad-v0.1.0-beta-win-x64.zip)
+
 # BANGPad
 
 Formerly known as StickLab X.
