@@ -17,10 +17,15 @@ namespace StickLab;
 public class Program : Application
 {
     [STAThread]
-    public static void Main()
+    public static void Main(string[] args)
     {
         try
         {
+            if (Array.Exists(args, a => a == "--self-test"))
+            {
+                Environment.ExitCode = ControllerSelfTests.Run();
+                return;
+            }
             new Program().Run(new MainWindow());
         }
         catch (Exception ex)
@@ -162,7 +167,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.2.0 Alpha 4.2";
+        Title = "BANGPad - 0.2.0 Beta";
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
         Width = 1450;
@@ -575,7 +580,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "0.2.0 ALPHA 4.2",
+            "0.2.0 BETA",
             11,
             MutedColor
         );

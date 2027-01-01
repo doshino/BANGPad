@@ -122,14 +122,19 @@ public sealed class GenericHidAdapter : IControllerAdapter
         return Math.Clamp(2.0 * (value - a.Min) / ((double)a.Max - a.Min) - 1.0, -1, 1);
     }
     public ControllerState DecodeReport(byte[] report) => new(Read(axes[0], report)*(mapping.InvertX?-1:1), Read(axes[1], report)*(mapping.InvertY?-1:1), Read(axes[2], report)*(mapping.InvertRX?-1:1), Read(axes[3], report)*(mapping.InvertRY?-1:1));
+    Axis FindAxis(int usage, byte reportId) {
+        foreach (var axis in available)
+            if (axis.Usage == usage && axis.ReportId == reportId) return axis;
+        return default;
+    }
     byte Trigger(int usage, bool invert, byte[] report) {
         if (usage == 0) return 0;
-        var a = available.FirstOrDefault(a => a.Usage == usage && a.ReportId == report[0]);
+        var a = FindAxis(usage, report[0]);
         if (a.Bits == 0) return 0;
         double v = Read(a, report); return (byte)Math.Round(127.5*(1+(invert?-v:v)));
     }
     int Hat(byte[] report) {
-        var a = available.FirstOrDefault(a => a.Usage == mapping.Hat && a.ReportId == report[0]);
+        var a = FindAxis(mapping.Hat, report[0]);
         if (a.Bits == 0 || HidP_GetUsageValue(0,1,a.Link,a.Usage,out uint raw,preparsed,report,(uint)report.Length)!=Success) return 0;
         long n = (long)raw-a.Min;
         return n switch {0=>1,1=>9,2=>8,3=>10,4=>2,5=>6,6=>4,7=>5,_=>0};
