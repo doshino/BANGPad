@@ -38,6 +38,8 @@ public sealed class Bridge
     public volatile bool PhysicalConnected;
     public volatile bool VirtualConnected;
     public volatile bool VirtualRequested;
+    public volatile string OutputChoice = VirtualOutputRegistry.Auto;
+    public volatile bool SwitchingOutput;
 
     public volatile string Status = "Disconnected";
     public volatile string VirtualError = "";
@@ -189,6 +191,9 @@ public sealed class Bridge
 
             byte[] report = new byte[stream.ReportLength];
             byte[] payload = new byte[adapter.PayloadLength];
+            byte[] converted = new byte[63];
+            byte[] convertedXbox = new byte[18];
+            string activeProfile = profile;
 
             long previous = 0;
             double hz = 0;
@@ -228,6 +233,13 @@ public sealed class Bridge
                 bool transition = false;
 
                 // Virtual controller lifecycle
+                string desired = VirtualOutputRegistry.Resolve(OutputChoice, profile);
+                if (VirtualRequested && virtualPad != null && activeProfile != desired)
+                {
+                    SwitchingOutput = true;
+                    transition = true;
+                    StopVirtual();
+                }
 
                 if (VirtualRequested &&
                     virtualPad == null)
@@ -239,14 +251,15 @@ public sealed class Bridge
                             "Creating virtual controller...";
 
                         virtualPad =
-                            new VirtualDevice(profile);
+                            new VirtualDevice(desired);
+                        activeProfile = desired;
 
                         VirtualConnected = true;
 
                         VirtualError = "";
 
                         Status =
-                            $"Virtual output active: {profile}";
+                            $"Virtual output active: {activeProfile}";
                     }
                     catch (Exception ex)
                     {
@@ -268,6 +281,7 @@ public sealed class Bridge
                     Status = $"Physical input active ({stream.ReportLength} bytes)";
                 }
 
+                SwitchingOutput = false;
                 long start = Stopwatch.GetTimestamp();
 
                 // Physical axes
@@ -308,7 +322,13 @@ public sealed class Bridge
                             new ControllerState(left.x, left.y, right.x, right.y));
 
                         long submitStart = Stopwatch.GetTimestamp();
-                        virtualPad.Submit(payload);
+                        if (activeProfile == profile) virtualPad.Submit(payload);
+                        else {
+                            var target = activeProfile == "xbox-360-wired" ? convertedXbox : converted;
+                            UniversalOutputEncoder.Encode(UniversalOutputEncoder.Decode(adapter, report, payload,
+                                new ControllerState(left.x,left.y,right.x,right.y)),activeProfile,target);
+                            virtualPad.Submit(target);
+                        }
                         submissionUs = Stopwatch.GetElapsedTime(submitStart).TotalMicroseconds;
                         submitted = true;
                     }
@@ -366,6 +386,7 @@ public sealed class Bridge
 
             StopVirtual();
 
+            SwitchingOutput = false;
             PhysicalConnected = false;
             VirtualConnected = false;
         }

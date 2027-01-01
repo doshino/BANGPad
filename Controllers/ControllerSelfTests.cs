@@ -162,6 +162,15 @@ public static class ControllerSelfTests
                 Check(!adapter.Matches(path.Replace("045e", "054c")));
             }
         });
+        Test("Universal DS3 cross-model face and triggers",()=>{
+            var adapter = new DualShock3Adapter(); var r = new byte[39]; r[0]=1;r[5]=0x48;r[6]=0x10;r[8]=87;
+            var axes=new ControllerState(1,-1,0,0); var native=new byte[18];adapter.WritePayload(r,native,axes);
+            var state=UniversalOutputEncoder.Decode(adapter,r,native,axes);
+            var sony=new byte[63];UniversalOutputEncoder.Encode(state,"dualshock-4-v2",sony);
+            Check(sony[0]==255 && sony[1]==0 && sony[4]==0x28 && sony[7]==87);
+            UniversalOutputEncoder.Encode(state,"dualsense",sony);Check(sony[7]==0x28 && sony[4]==87);
+            var xboxPayload=new byte[18];UniversalOutputEncoder.Encode(state,"xbox-360-wired",xboxPayload);Check(native.AsSpan().SequenceEqual(xboxPayload));
+        });
         lines.Add($"Result: {lines.Count-failed}/{lines.Count} passed");
         lines.Add("Synthetic reports only; no physical HID, HidHide or virtual driver validation.");
         File.WriteAllLines("self-test.log",lines);

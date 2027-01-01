@@ -68,7 +68,7 @@ public sealed class VirtualOutput : IDisposable
             try { hiding.Hide(physicalPath); hidden = true; }
             catch (Exception ex) { Stop(); Report(ex); }
         }
-        if (hidden && (!bridge.VirtualConnected || !bridge.VirtualRequested)) {
+        if (hidden && !bridge.SwitchingOutput && (!bridge.VirtualConnected || !bridge.VirtualRequested)) {
             Release();
         }
         button.IsEnabled = bridge.PhysicalConnected && !physicalOnly;
