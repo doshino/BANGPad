@@ -18,15 +18,15 @@ public sealed class ProfileWindow : UserControl
     Guid selected;
     int filter;
     GameProfile Selected=>manager.Data.Profiles.FirstOrDefault(p=>p.Id==selected)??manager.Active;
-    static Brush B(string hex)=>new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+    static Brush B(string hex)=>AppTheme.Brush(hex);
     static TextBlock T(string text,double size=14,string color="#F2F2F2",bool bold=false)=>new(){Text=text,FontSize=size,Foreground=B(color),FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,3,0,3)};
     static Border Frame(UIElement child,string bg="#151515")=>new(){Child=child,Background=B(bg),CornerRadius=new CornerRadius(12),BorderBrush=B("#333333"),BorderThickness=new Thickness(1),Padding=new Thickness(16)};
-    static readonly ControlTemplate ButtonTemplate=(ControlTemplate)XamlReader.Parse("""
+    static readonly ControlTemplate ButtonTemplate=(ControlTemplate)XamlReader.Parse(AppTheme.Markup("""
     <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Button">
       <Grid Background="Transparent"><Border Background="{TemplateBinding Background}" CornerRadius="8"/><Border x:Name="Hover" Background="#A0681818" CornerRadius="8" Opacity="0"/><ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/></Grid>
       <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18"/></Storyboard></BeginStoryboard></Trigger.EnterActions><Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="#FF7777"/></Trigger></ControlTemplate.Triggers>
     </ControlTemplate>
-    """);
+    """));
     static Button Make(object content,Action action,bool primary=false){var b=new Button{Content=content,Template=ButtonTemplate,Background=primary?B("#681818"):Brushes.Transparent,Foreground=B("#F2F2F2"),Margin=new Thickness(2),Padding=new Thickness(13,10,13,10),FontSize=15,Cursor=System.Windows.Input.Cursors.Hand,HorizontalContentAlignment=HorizontalAlignment.Center};b.Click+=(_,_)=>action();return b;}
     Button Btn(string text,Action action,bool primary=false)=>Make(text,()=>{try{action();changed();Refresh();}catch(Exception ex){MessageBox.Show(Window.GetWindow(this),ex.Message,"Profiles");}},primary);
     static TextBox Field(string value="")=>new(){Text=value,Background=B("#202020"),Foreground=B("#F2F2F2"),CaretBrush=B("#FF5555"),BorderThickness=new Thickness(0),Padding=new Thickness(12,10,12,10),FontSize=15};

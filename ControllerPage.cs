@@ -18,7 +18,7 @@ public sealed class ControllerPage : UserControl, IDisposable
     readonly Button refresh, output, stop;
     readonly System.Collections.Generic.List<(string Path,Button Button,TextBlock State)> rows=new();
     bool disposed, scanning;
-    static Brush B(string hex)=>new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+    static Brush B(string hex)=>AppTheme.Brush(hex);
     static TextBlock T(string text,double size=14,string color="#F2F2F2")=>new(){Text=text,FontSize=size,Foreground=B(color),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,4)};
     static Button Btn(string text,Action action) { var b=new Button{Content=text,FontSize=14,Margin=new Thickness(4),Padding=new Thickness(14,9,14,9)};b.Click+=(_,_)=>action();return b; }
     static Border Card(UIElement child)=>new(){Child=child,Background=B("#171717"),BorderBrush=B("#383838"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(14),Padding=new Thickness(20),Margin=new Thickness(0,0,0,12)};

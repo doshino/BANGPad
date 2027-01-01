@@ -20,7 +20,7 @@ public sealed class CalibrationWindow : UserControl, IDisposable
     CalibrationCapture? capture;
     int selected;
     bool testing;
-    static Brush B(string hex) => (Brush)new BrushConverter().ConvertFromString(hex)!;
+    static Brush B(string hex) => AppTheme.Brush(hex);
     static readonly Brush Bg = B("#080808"), PanelBg = B("#131313"), ControlBg = B("#202020"), Edge = B("#383838"), TextBg = B("#F2F2F2"), Muted = B("#AAAAAA"), Accent = B("#FF3333"), Selected = B("#681818");
 
     public CalibrationWindow(Bridge bridge)
@@ -112,8 +112,8 @@ public sealed class CalibrationWindow : UserControl, IDisposable
     sealed class StickView
     {
         readonly Canvas plot=new() { Width=300,Height=300,ClipToBounds=true };
-        readonly Ellipse raw=new() { Width=7,Height=7,Fill=Brushes.White }, corrected=new() { Width=11,Height=11,Stroke=Accent,StrokeThickness=2 };
-        readonly System.Windows.Shapes.Path rawTrace=new() { Stroke=Brushes.White,StrokeThickness=1.4 }, correctedTrace=new() { Stroke=Accent,StrokeThickness=1.5 };
+        readonly Ellipse raw=new() { Width=7,Height=7,Fill=TextBg }, corrected=new() { Width=11,Height=11,Stroke=Accent,StrokeThickness=2 };
+        readonly System.Windows.Shapes.Path rawTrace=new() { Stroke=TextBg,StrokeThickness=1.4 }, correctedTrace=new() { Stroke=Accent,StrokeThickness=1.5 };
         readonly double[] a=new double[36], b=new double[36];
         public readonly TextBlock Stats=new() { TextWrapping=TextWrapping.Wrap,Foreground=Muted,FontSize=12 };
         public UIElement Build(string title)

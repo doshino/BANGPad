@@ -18,11 +18,11 @@ public sealed class PerformanceWindow : UserControl, IDisposable
     readonly DispatcherTimer timer = new() { Interval=TimeSpan.FromMilliseconds(500) };
     readonly TextBlock summary=new() { TextWrapping=TextWrapping.Wrap };
     readonly TextBlock live=new() { TextWrapping=TextWrapping.Wrap };
-    readonly ComboBox range=new() { Width=120, Margin=new Thickness(4) };
+    int rangeIndex=1;
     readonly Canvas[] charts=new Canvas[3];
     readonly TextBlock[] labels=new TextBlock[3];
     bool paused;
-    static Brush B(string hex)=>new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+    static Brush B(string hex)=>AppTheme.Brush(hex);
     public PerformanceWindow(Bridge bridge, PerformanceHistory history)
     {
         this.bridge=bridge; this.history=history;
@@ -32,31 +32,31 @@ public sealed class PerformanceWindow : UserControl, IDisposable
         var header=new StackPanel(); DockPanel.SetDock(header,Dock.Top); root.Children.Add(header);
         header.Children.Add(new TextBlock { Text="PERFORMANCE ANALYTICS", FontSize=24, FontWeight=FontWeights.SemiBold });
         var actions=new WrapPanel(); header.Children.Add(actions);
-        foreach(var s in new[]{"30 seconds","1 minute","5 minutes"}) range.Items.Add(s);
-        range.SelectedIndex=1; actions.Children.Add(range);
-        Button Add(string text,Action action) { var b=new Button {Content=text,Margin=new Thickness(4),Padding=new Thickness(10,7,10,7),Background=B("#202020"),Foreground=Foreground}; b.Click+=(_,_)=>action();actions.Children.Add(b);return b; }
+        header.Children.Add(new TextBlock{Text="Live controller telemetry and session history",Foreground=B("#AAAAAA"),Margin=new Thickness(0,4,0,12)});
+        var ranges=new System.Windows.Controls.Primitives.UniformGrid{Columns=3,Width=320};actions.Children.Add(ranges);
+        void RenderRanges(){ranges.Children.Clear();string[] names={"30 seconds","1 minute","5 minutes"};for(int i=0;i<3;i++){int k=i;ranges.Children.Add(AppTheme.ActionButton(names[i],()=>{rangeIndex=k;RenderRanges();if(!paused)Refresh();},rangeIndex==i));}}RenderRanges();
+        Button Add(string text,Action action){var b=AppTheme.ActionButton(text,action);actions.Children.Add(b);return b;}
         Button pause=null!; pause=Add("Pause visualization",()=>{paused=!paused;pause.Content=paused?"Resume visualization":"Pause visualization";if(!paused)Refresh();});
         Add("Reset statistics",()=>{if(MessageBox.Show(Window.GetWindow(this),"Clear analytics history and session statistics?","Performance",MessageBoxButton.YesNo)==MessageBoxResult.Yes){history.Reset(bridge);Refresh();}});
         Add("Export CSV",Export);
-        live.Margin=new Thickness(0,8,0,8); header.Children.Add(live);
+        live.Margin=new Thickness(0,8,0,8); live.FontSize=15;live.FontWeight=FontWeights.SemiBold;header.Children.Add(new Border{Child=live,Background=B("#191919"),CornerRadius=new CornerRadius(10),Padding=new Thickness(14),Margin=new Thickness(0,8,0,12)});
         var body=new StackPanel(); root.Children.Add(new ScrollViewer {Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         string[] titles={"Physical report rate (Hz)","Internal processing mean (µs)","Interval jitter SD (ms)"};
         for(int i=0;i<3;i++)
         {
             var panel=new StackPanel {Background=B("#131313"),Margin=new Thickness(0,0,0,8)};
             labels[i]=new TextBlock {Text=titles[i],Margin=new Thickness(10,6,10,0),FontWeight=FontWeights.SemiBold};panel.Children.Add(labels[i]);
-            charts[i]=new Canvas {Height=112,Margin=new Thickness(10,4,10,8),ClipToBounds=true};panel.Children.Add(charts[i]);body.Children.Add(panel);
+            charts[i]=new Canvas {Height=135,Margin=new Thickness(10,4,10,8),ClipToBounds=true};panel.Children.Add(charts[i]);body.Children.Add(new Border{Child=panel,Background=B("#131313"),BorderBrush=B("#383838"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(8),Margin=new Thickness(0,0,0,10)});
         }
-        summary.Margin=new Thickness(8);body.Children.Add(summary);
+        summary.Margin=new Thickness(8);body.Children.Add(new Border{Child=summary,Background=B("#191919"),BorderBrush=B("#383838"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(12)});
         body.Children.Add(new TextBlock {Text="Session averages are averages of sampled rolling windows, not per-report statistics. Internal time is not end-to-end latency. History is retained in RAM for up to five minutes.",TextWrapping=TextWrapping.Wrap,Foreground=B("#AAAAAA"),Margin=new Thickness(8)});
-        range.SelectionChanged+=(_,_)=>{if(!paused)Refresh();};
         timer.Tick+=(_,_)=>{if(!paused)Refresh();}; Loaded+=(_,_)=>{Refresh();timer.Start();};
     }
     public void Dispose() => timer.Stop();
     void Refresh()
     {
         var data=history.Points; double now=history.Elapsed;
-        int seconds=range.SelectedIndex==0?30:range.SelectedIndex==2?300:60;
+        int seconds=rangeIndex==0?30:rangeIndex==2?300:60;
         var p=data.LastOrDefault();
         live.Text=p.Connected?$"Physical: {p.Metrics.PhysicalHz:F1} Hz   |   Virtual submissions: {p.Metrics.VirtualHz:F1}/s   |   Internal: {p.Metrics.TotalMean:F2} µs   |   Jitter: {p.Metrics.Jitter:F3} ms":"Physical controller disconnected / waiting for data";
         var visible=data.Where(x=>x.Seconds>=now-seconds).ToArray();
@@ -79,7 +79,7 @@ public sealed class PerformanceWindow : UserControl, IDisposable
             if(line==null || p.Seconds-previous>1){line=new Polyline {Stroke=B(color),StrokeThickness=1.6};c.Children.Add(line);}
             line.Points.Add(new Point(left+(right-left)*Math.Clamp((p.Seconds-now+seconds)/seconds,0,1),bottom-(bottom-top)*Math.Clamp(value(p)/max,0,1)));previous=p.Seconds;
         }
-        var axis=new TextBlock {Text=$"-{seconds}s                                      Now",Foreground=B("#AAAAAA"),FontSize=11};Canvas.SetLeft(axis,left);Canvas.SetTop(axis,bottom+4);c.Children.Add(axis);
+        var axis=new TextBlock {Text=$"-{seconds}s",Foreground=B("#AAAAAA"),FontSize=11};Canvas.SetLeft(axis,left);Canvas.SetTop(axis,bottom+4);c.Children.Add(axis);var end=new TextBlock{Text="Now",Foreground=B("#AAAAAA"),FontSize=11};Canvas.SetLeft(end,right-26);Canvas.SetTop(end,bottom+4);c.Children.Add(end);
     }
     void Export()
     {

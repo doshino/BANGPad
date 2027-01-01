@@ -64,10 +64,9 @@ public sealed class VirtualOutput : IDisposable
         button.IsEnabled = bridge.PhysicalConnected && !physicalOnly;
         button.Content = physicalOnly ? "Virtual Output: unavailable" : bridge.VirtualConnected && hidden ? "Virtual Output: ON" :
             bridge.VirtualRequested ? "Virtual Output: Starting..." : "Virtual Output: OFF";
-        button.Background = new SolidColorBrush(bridge.VirtualConnected && hidden ?
-            Color.FromRgb(25,71,53) : Color.FromRgb(32,32,32));
-        button.Foreground = new SolidColorBrush(bridge.VirtualConnected && hidden ?
-            Color.FromRgb(86,212,155) : Color.FromRgb(242,242,242));
+        bool active=bridge.VirtualConnected && hidden;
+        button.Background=AppTheme.Brush(active?"#681818":"#202020");
+        button.Foreground=AppTheme.Brush(active?"#FF3333":"#F2F2F2");
         string error = bridge.VirtualError;
         if (!string.IsNullOrWhiteSpace(error) && error != lastError) {
             lastError = error;

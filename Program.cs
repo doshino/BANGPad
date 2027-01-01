@@ -26,7 +26,7 @@ public class Program : Application
                 Environment.ExitCode = ControllerSelfTests.Run();
                 return;
             }
-            new Program().Run(new MainWindow());
+            var app=new Program(); AppTheme.Apply(AppSettings.Load()); app.Run(new MainWindow());
         }
         catch (Exception ex)
         {
@@ -46,16 +46,7 @@ public class MainWindow : Window
     // COLORS
     // ==========================================
 
-    static SolidColorBrush RGB(string hex)
-    {
-        var brush = new SolidColorBrush(
-            (Color)ColorConverter.ConvertFromString(hex)
-        );
-
-        brush.Freeze();
-
-        return brush;
-    }
+    static SolidColorBrush RGB(string hex)=>AppTheme.Brush(hex);
 
     static readonly Brush BackgroundColor = RGB("#080808");
     static readonly Brush PanelColor = RGB("#131313");
@@ -106,16 +97,19 @@ public class MainWindow : Window
 
     static void UseDarkCaption(Window window)
     {
-        window.SourceInitialized += (_, _) =>
+        void RefreshCaption()
         {
             var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
-            int enabled = 1;
+            int enabled = AppTheme.Light ? 0 : 1;
             if (DwmSetWindowAttribute(hwnd, 20, ref enabled, sizeof(int)) != 0)
                 DwmSetWindowAttribute(hwnd, 19, ref enabled, sizeof(int));
-            int caption = 0x00080808, text = 0x00F2F2F2;
+            int caption = AppTheme.Light ? 0x00F9F4F1 : 0x00080808, text = AppTheme.Light ? 0x00402C20 : 0x00F2F2F2;
             DwmSetWindowAttribute(hwnd, 35, ref caption, sizeof(int));
             DwmSetWindowAttribute(hwnd, 36, ref text, sizeof(int));
-        };
+        }
+        window.SourceInitialized += (_, _) => RefreshCaption();
+        AppTheme.Changed += RefreshCaption;
+        window.Closed += (_,_)=>AppTheme.Changed -= RefreshCaption;
     }
 
     Button FlatMenuButton(string label, Action action, bool close = false, bool adaptive = false)
@@ -138,7 +132,7 @@ public class MainWindow : Window
         </ControlTemplate>
         """;
         var templateMarkup = adaptive ? markup.Replace("Background=\"#A0681818\"", "Background=\"{TemplateBinding Background}\"") : markup;
-        var b = new Button { Content=label, Template=(ControlTemplate)XamlReader.Parse(templateMarkup), Background=Brushes.Transparent, BorderThickness=new Thickness(0), Foreground=TextColor, FontSize=close?23:17, Padding=close?new Thickness(0):new Thickness(16,13,16,13), HorizontalContentAlignment=close?HorizontalAlignment.Center:HorizontalAlignment.Left, Cursor=System.Windows.Input.Cursors.Hand, Margin=close?new Thickness(0):new Thickness(2,3,2,3) };
+        var b = new Button { Content=label, Template=(ControlTemplate)XamlReader.Parse(AppTheme.Markup(templateMarkup)), Background=Brushes.Transparent, BorderThickness=new Thickness(0), Foreground=TextColor, FontSize=close?23:17, Padding=close?new Thickness(0):new Thickness(16,13,16,13), HorizontalContentAlignment=close?HorizontalAlignment.Center:HorizontalAlignment.Left, Cursor=System.Windows.Input.Cursors.Hand, Margin=close?new Thickness(0):new Thickness(2,3,2,3) };
         if(close) {
             b.Width=36; b.Height=36; b.ToolTip="Close";
             b.Content=new System.Windows.Shapes.Path { Data=Geometry.Parse("M 1,1 L 15,15 M 15,1 L 1,15"), Stroke=TextColor, StrokeThickness=1.8, StrokeStartLineCap=PenLineCap.Round, StrokeEndLineCap=PenLineCap.Round, Width=16, Height=16, Stretch=Stretch.Uniform, HorizontalAlignment=HorizontalAlignment.Center, VerticalAlignment=VerticalAlignment.Center };
@@ -169,13 +163,21 @@ public class MainWindow : Window
     readonly Polyline trail=new(){Stroke=AccentColor,StrokeThickness=1,Opacity=.55,IsHitTestVisible=false};
     int trailStick=-1;
     void OpenSettings()=>ShowAux("BANGPad - Settings",new SettingsPage(settings,ApplySettings),940,690);
-    async Task ApplySettings(AppSettings next){if(next.StartWithWindows!=settings.StartWithWindows)await AppSettings.Startup(next.StartWithWindows);next.Save();settings=next;Topmost=settings.AlwaysOnTop;if(!settings.AutoReconnect)reconnectWanted=false;if(!settings.RememberController)rememberedPath=null;}
+    async Task ApplySettings(AppSettings next){if(next.StartWithWindows!=settings.StartWithWindows)await AppSettings.Startup(next.StartWithWindows);next.Save();settings=next;AppTheme.Apply(settings);if(Content is FrameworkElement root)AppTheme.ScaleRoot(root);Topmost=settings.AlwaysOnTop;if(!settings.AutoReconnect)reconnectWanted=false;if(!settings.RememberController)rememberedPath=null;}
     void RestoreTray(){Show();WindowState=WindowState.Normal;Activate();if(tray!=null)tray.Visible=false;}
     void HideTray(){if(tray==null)return;tray.Visible=true;Hide();if(settings.Notifications)tray.ShowBalloonTip(1500,"BANGPad","Running in the background",System.Windows.Forms.ToolTipIcon.Info);}
     void InitTray(){tray=new System.Windows.Forms.NotifyIcon{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??System.Drawing.SystemIcons.Application,Text="BANGPad"};var menu=new System.Windows.Forms.ContextMenuStrip();menu.Items.Add("Open BANGPad",null,(_,_)=>Dispatcher.Invoke(RestoreTray));menu.Items.Add("Exit",null,(_,_)=>Dispatcher.Invoke(()=>{exitRequested=true;Close();}));tray.ContextMenuStrip=menu;tray.DoubleClick+=(_,_)=>Dispatcher.Invoke(RestoreTray);}
     void SaveBounds(){if(!settings.RememberWindow)return;var b=RestoreBounds;if(b.IsEmpty||!double.IsFinite(b.X)||!double.IsFinite(b.Y)||b.Width<MinWidth||b.Height<MinHeight)return;try{settings=settings with{X=b.X,Y=b.Y,Width=b.Width,Height=b.Height};settings.Save();}catch{}}
     async Task CheckRelease(){try{using var http=new System.Net.Http.HttpClient{Timeout=TimeSpan.FromSeconds(8)};http.DefaultRequestHeaders.UserAgent.ParseAdd("BANGPad/0.3.0");using var doc=JsonDocument.Parse(await http.GetStringAsync("https://api.github.com/repos/Doshino/BANGPad/releases/latest"));var tag=doc.RootElement.GetProperty("tag_name").GetString()??"";if(Version.TryParse(tag.TrimStart('v').Split('-')[0],out var v)&&v>new Version(0,3,0)&&!closingApp&&settings.CheckUpdates)MessageBox.Show("New release available: "+tag+"\nhttps://github.com/Doshino/BANGPad/releases","BANGPad");}catch{}}
-    void OpenAbout() { var panel=new StackPanel { Margin=new Thickness(24) }; panel.Children.Add(new Image { Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png")), Height=100 }); panel.Children.Add(Text("BANGPad — 0.3.0 Alpha 4 HF1",22,AccentColor,true)); panel.Children.Add(Text("Precision without compromise.")); panel.Children.Add(new TextBlock { Text="Controller customization, directional deadzones, calibration, response curves and virtual output. Developed by Doshino. Powered by HIDMaestro and HidHide.", TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,16,0,16) }); panel.Children.Add(MakeButton("Community / Discord",OpenCommunity)); panel.Children.Add(MakeButton("GitHub",()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad") { UseShellExecute=true }))); ShowAux("About BANGPad",panel,560,420); }
+    void OpenAbout() {
+        var panel=new StackPanel{Margin=new Thickness(24)};
+        var hero=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};hero.Children.Add(AppTheme.Logo(88));
+        var title=Text("BANGPad",30,AccentColor,true);title.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(title);
+        var version=Text("0.3.0 Alpha 5 HF3",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
+        var info=new StackPanel();info.Children.Add(Text("Precision without compromise",19,TextColor,true));info.Children.Add(new TextBlock{Text="Controller customization, directional deadzones, calibration, response curves and virtual output.",Foreground=MutedColor,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,12)});info.Children.Add(Text("Developed by Doshino  •  HIDMaestro & HidHide",13,MutedColor));
+        panel.Children.Add(new Border{Child=info,Background=RGB("#191919"),BorderBrush=RGB("#383838"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(18),Margin=new Thickness(0,18,0,12)});
+        var links=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};links.Children.Add(AppTheme.ActionButton("↗  GitHub",()=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad"){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(ex.Message);}}));links.Children.Add(AppTheme.ActionButton("♧  Community / Discord",OpenCommunity));panel.Children.Add(links);ShowAux("About BANGPad",panel,620,490);
+    }
     void CloseTuning() { CloseCurve(); var close=leaveTuning; leaveTuning=null; close?.Invoke(); }
     Action? leaveTuning;
     void OpenCleanup() { CloseTuning(); if(!bridge.PhysicalConnected) { tuningHost.Content=stickScroll; MessageBox.Show("Connect a controller first."); return; } var panel=new CalibrationWindow(bridge); leaveTuning=panel.Dispose; tuningHost.Content=Scroll(panel); }
@@ -258,7 +260,7 @@ public class MainWindow : Window
     {
         Width = 8,
         Height = 8,
-        Fill = Brushes.White,
+        Fill = TextColor,
         IsHitTestVisible = false
     };
 
@@ -322,7 +324,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.3.0 Alpha 4 HF1";
+        Title = "BANGPad - 0.3.0 Alpha 5 HF3";
         UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
@@ -573,7 +575,7 @@ public class MainWindow : Window
         """;
 
         Resources.MergedDictionaries.Add(
-            (ResourceDictionary)XamlReader.Parse(xaml)
+            (ResourceDictionary)XamlReader.Parse(AppTheme.Markup(xaml))
         );
     }
 
@@ -670,7 +672,7 @@ public class MainWindow : Window
             Margin = new Thickness(16)
         };
 
-        var shell = new Grid(); shell.Children.Add(root); Content = shell;
+        var shell = new Grid(); shell.Children.Add(root); Content = shell; AppTheme.ScaleRoot(shell);
 
         // HEADER
 
@@ -741,11 +743,7 @@ public class MainWindow : Window
         {
             Orientation = Orientation.Horizontal
         };
-        logo.Children.Add(new Image
-        {
-            Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png")),
-            Width = 48, Height = 48, Margin = new Thickness(0,0,10,0)
-        });
+        var logoMark=AppTheme.Logo(48);logoMark.Margin=new Thickness(0,0,10,0);logo.Children.Add(logoMark);
 
         logo.Children.Add(
             Text("BANG", 32, AccentColor, true)
@@ -756,7 +754,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "0.3.0 ALPHA 4 HF1",
+            "0.3.0 ALPHA 5 HF3",
             11,
             MutedColor
         );
@@ -823,7 +821,7 @@ public class MainWindow : Window
         body.Children.Add(pageHost); pageHost.Content = dashboard;
         var menu = new StackPanel();
         menuShade = new Border { Background=Brushes.Black, Opacity=0, Visibility=Visibility.Collapsed }; shell.Children.Add(menuShade); menuShade.MouseLeftButtonDown += (_,_)=>SetMenu(false);
-        sidebar = new Border { Child=Scroll(menu), Background=new LinearGradientBrush(Color.FromArgb(239,48,22,25),Color.FromArgb(225,15,15,17),90), BorderBrush=RGB("#664444"), BorderThickness=new Thickness(1), CornerRadius=new CornerRadius(18), Margin=new Thickness(12), Width=310, Opacity=0, HorizontalAlignment=HorizontalAlignment.Left, VerticalAlignment=VerticalAlignment.Stretch, Padding=new Thickness(16), Visibility=Visibility.Collapsed, RenderTransform=menuSlide };
+        sidebar = new Border { Child=Scroll(menu), Background=AppTheme.SidebarGradient(), BorderBrush=RGB("#664444"), BorderThickness=new Thickness(1), CornerRadius=new CornerRadius(18), Margin=new Thickness(12), Width=310, Opacity=0, HorizontalAlignment=HorizontalAlignment.Left, VerticalAlignment=VerticalAlignment.Stretch, Padding=new Thickness(16), Visibility=Visibility.Collapsed, RenderTransform=menuSlide };
         shell.Children.Add(sidebar);
         var menuHeader = new Grid { Margin=new Thickness(4,4,4,12), Height=36 };
         var menuClose = FlatMenuButton("×",()=>SetMenu(false),true);
@@ -977,7 +975,7 @@ public class MainWindow : Window
         );
 
         var customShape = MakeButton("Custom Shape", () => { selectedOuter = "Custom"; RefreshButtons(); Update(); });
-        var customContent=new StackPanel(); customContent.Children.Add(new Image { Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png")), Width=64, Height=64, Stretch=Stretch.Uniform });
+        var customContent=new StackPanel(); customContent.Children.Add(AppTheme.Logo(64));
         customContent.Children.Add(Text("Custom Shape",13,TextColor,true));
         customShape.Content=new Viewbox { Child=customContent, Stretch=Stretch.Uniform, StretchDirection=StretchDirection.DownOnly }; outerButtons["Custom"]=customShape; customShape.ToolTip="Activate custom outer shape";
         customShape.Margin=new Thickness(0);

@@ -21,7 +21,7 @@ public sealed class ResponseCurveWindow : UserControl, IDisposable
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(33)};
     ResponseCurve? curve;
     int drag=-1;
-    static Brush B(string hex)=>new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+    static Brush B(string hex)=>AppTheme.Brush(hex);
     readonly Brush accent=B("#FF3333"), muted=B("#AAAAAA");
     public ResponseCurveWindow(Tuning original,string stick,Action<ResponseCurve?> preview,Func<Bridge.Sample> sample,bool right, Action<bool> finish)
     {
