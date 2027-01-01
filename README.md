@@ -389,7 +389,7 @@ Accept the administrator permission request.
 
 ## Portable installation
 
-Download the release ZIP, extract the entire folder, install the required HIDMaestro and HidHide drivers from their official sources, and run `BANGPad.exe` with administrator privileges. The planned self-contained win-x64 package does not require a separate .NET SDK or runtime installation. See `INSTALL.txt` in the portable package.
+Download the release ZIP, extract the entire folder, install the required HIDMaestro and HidHide drivers from their official sources, and run `BANGPad.exe` with administrator privileges. The self-contained win-x64 package does not require a separate .NET SDK or runtime installation. See `INSTALL.txt` in the portable package.
 
 ## Usage
 
@@ -587,7 +587,7 @@ BANGPad/
 
 ## Development Status
 
-The 0.3.0 development build Alpha 6 passed 35/35 local functional checks; HF1 passed 12/12 additional checks with zero build warnings or errors. Final portable beta validation is pending. No new controlled timing benchmark was recorded.
+The 0.3.0 development build Alpha 6 passed 35/35 local functional checks; HF1 passed 12/12 additional checks with zero build warnings or errors. The portable beta passed 12/12 local functional checks. No new controlled timing benchmark was recorded.
 
 BANGPad 0.2.0 Beta is based on Alpha 5, which passed 15/15 functional checks and 15/15 simulated report tests. Flydigi Direwolf 2 passed 24/24 functional checks in Alpha 3.2. Other new devices remain experimental. No new controlled latency benchmark or clean-machine test has been recorded.
 
