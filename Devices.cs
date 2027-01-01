@@ -1,4 +1,3 @@
-
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -227,6 +226,7 @@ public static class Devices
 
                     log.Add($"  {adapter.Model} candidate");
 
+                    if (adapter is XInputAdapter) { paths.Add(path); continue; }
                     using var handle = Open(path);
 
                     if (handle.IsInvalid)

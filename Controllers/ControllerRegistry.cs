@@ -6,6 +6,9 @@ public static class ControllerRegistry
 {
     static readonly IControllerAdapter[] adapters =
     {
+        new XInputAdapter(),
+        new DualShock4BluetoothAdapter(true),
+        new DualShock4BluetoothAdapter(false),
         new DualShock4Adapter(true),
         new DualShock4Adapter(false)
     };

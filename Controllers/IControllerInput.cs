@@ -6,5 +6,6 @@ namespace StickLab;
 
 public interface IControllerInput : IDisposable
 {
+    int ReportLength { get; }
     ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken);
 }
