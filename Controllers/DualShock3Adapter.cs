@@ -8,11 +8,14 @@ public sealed class DualShock3Adapter : IControllerAdapter
 {
     public string Model => "DualShock 3";
     public string Profile => "xbox-360-wired";
-    public string Connection => "USB / SDF";
+    readonly bool bluetooth;
+    public DualShock3Adapter(bool bluetooth = false) => this.bluetooth = bluetooth;
+    public string Connection => bluetooth ? "Bluetooth / SDF" : "USB / SDF";
     public int ReportLength => 39;
     public int PayloadLength => 18;
     public bool Matches(string path) => path.Contains("vid_054c&pid_0268", StringComparison.OrdinalIgnoreCase)
-        && !path.Contains("bth", StringComparison.OrdinalIgnoreCase);
+        && (bluetooth ? path.Contains("{53f88889-1aaf-4353-a047-556b69ec6da6}&dev&", StringComparison.OrdinalIgnoreCase)
+            : path.StartsWith(@"\\?\hid#vid_054c&pid_0268#", StringComparison.OrdinalIgnoreCase));
     public bool IsValidReport(byte[] report, int count) => count == 39 && report.Length >= count && report[0] == 1;
     static double Axis(byte v) => v < 128 ? (v - 128) / 128.0 : (v - 128) / 127.0;
     public ControllerState DecodeReport(byte[] r) => new(Axis(r[1]), Axis(r[2]), Axis(r[3]), Axis(r[4]));

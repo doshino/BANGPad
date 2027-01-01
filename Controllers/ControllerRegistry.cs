@@ -7,6 +7,7 @@ public static class ControllerRegistry
     static readonly IControllerAdapter[] adapters =
     {
         new XInputAdapter(),
+        new DualShock3Adapter(true),
         new DualShock3Adapter(),
         new DualSenseAdapter(false, false),
         new DualSenseAdapter(true, false),

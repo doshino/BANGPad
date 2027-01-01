@@ -58,7 +58,8 @@ public sealed class HidHideManager
             if (!device.GetProperty("present").GetBoolean()) continue;
             string parent = device.GetProperty("baseContainerDeviceInstancePath").GetString() ?? "";
             if (!parent.StartsWith(@"USB\", StringComparison.OrdinalIgnoreCase) &&
-                !parent.StartsWith(@"BTHENUM\", StringComparison.OrdinalIgnoreCase)) continue;
+                !parent.StartsWith(@"BTHENUM\", StringComparison.OrdinalIgnoreCase) &&
+                !parent.StartsWith(@"BTHPS3BUS\", StringComparison.OrdinalIgnoreCase)) continue;
             string path = device.GetProperty("symbolicLink").GetString() ?? "";
             string id = device.GetProperty("deviceInstancePath").GetString() ?? "";
             if (path.Length > 0 && id.Length > 0) result[path] = id;
