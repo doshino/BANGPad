@@ -32,3 +32,7 @@ Desktop.ini
 *.pfx
 *.snk
 *.log
+
+# Temporary controller diagnostics
+Capture-DS3*.ps1
+DS3*reports.txt
