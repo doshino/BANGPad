@@ -76,7 +76,105 @@ public class MainWindow : Window
 
     readonly Bridge bridge = new();
     readonly PerformanceHistory history = new();
-    PerformanceWindow? performanceWindow;
+    readonly ContentControl pageHost = new();
+    readonly ContentControl tuningHost = new();
+    Grid dashboard = null!;
+    StackPanel stickTuning = null!;
+    StackPanel advancedTuning = null!;
+    ScrollViewer stickScroll = null!, advancedScroll = null!;
+    Border sidebar = null!;
+    Button powerButton = null!;
+    Action? leavePage;
+    Action? leaveCurve;
+    bool stopping, starting, powerBusy, menuOpen;
+    Border menuShade = null!;
+    readonly TranslateTransform menuSlide = new(-330, 0);
+    void SetMenu(bool open)
+    {
+        menuOpen = open;
+        sidebar.Visibility = Visibility.Visible;
+        menuShade.Visibility = Visibility.Visible;
+        var duration = TimeSpan.FromMilliseconds(230);
+        var slide = new System.Windows.Media.Animation.DoubleAnimation(open ? 0 : -330, duration) { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } };
+        slide.Completed += (_,_) => { if (!menuOpen) { sidebar.Visibility = Visibility.Collapsed; menuShade.Visibility = Visibility.Collapsed; } };
+        menuSlide.BeginAnimation(TranslateTransform.XProperty, slide);
+        sidebar.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(open ? 1 : 0, duration));
+        menuShade.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(open ? .45 : 0, duration));
+    }
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    static void UseDarkCaption(Window window)
+    {
+        window.SourceInitialized += (_, _) =>
+        {
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+            int enabled = 1;
+            if (DwmSetWindowAttribute(hwnd, 20, ref enabled, sizeof(int)) != 0)
+                DwmSetWindowAttribute(hwnd, 19, ref enabled, sizeof(int));
+            int caption = 0x00080808, text = 0x00F2F2F2;
+            DwmSetWindowAttribute(hwnd, 35, ref caption, sizeof(int));
+            DwmSetWindowAttribute(hwnd, 36, ref text, sizeof(int));
+        };
+    }
+
+    Button FlatMenuButton(string label, Action action, bool close = false)
+    {
+        const string markup = """
+        <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="Button">
+            <Grid Background="Transparent">
+                <Border x:Name="Highlight" Background="#A0681818" CornerRadius="9" Opacity="0"/>
+                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Highlight" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+                    <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Highlight" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="#FF7777"/></Trigger>
+                <Trigger Property="IsPressed" Value="True"><Setter Property="Foreground" Value="#FFAAAA"/></Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+        """;
+        var b = new Button { Content=label, Template=(ControlTemplate)XamlReader.Parse(markup), Background=Brushes.Transparent, BorderThickness=new Thickness(0), Foreground=TextColor, FontSize=close?23:17, Padding=close?new Thickness(0):new Thickness(16,13,16,13), HorizontalContentAlignment=close?HorizontalAlignment.Center:HorizontalAlignment.Left, Cursor=System.Windows.Input.Cursors.Hand, Margin=close?new Thickness(0):new Thickness(2,3,2,3) };
+        if(close) {
+            b.Width=36; b.Height=36; b.ToolTip="Close";
+            b.Content=new System.Windows.Shapes.Path { Data=Geometry.Parse("M 1,1 L 15,15 M 15,1 L 1,15"), Stroke=TextColor, StrokeThickness=1.8, StrokeStartLineCap=PenLineCap.Round, StrokeEndLineCap=PenLineCap.Round, Width=16, Height=16, Stretch=Stretch.Uniform, HorizontalAlignment=HorizontalAlignment.Center, VerticalAlignment=VerticalAlignment.Center };
+            System.Windows.Automation.AutomationProperties.SetName(b,"Close");
+        }
+        b.Click += (_,_)=>action();
+        return b;
+    }
+
+    void ShowAux(string title, UIElement content, double width=720, double height=560)
+    {
+        var window = new Window { Title=title, Owner=this, Width=width, Height=height, MaxHeight=SystemParameters.WorkArea.Height, WindowStartupLocation=WindowStartupLocation.CenterOwner, WindowStyle=WindowStyle.None, AllowsTransparency=true, ResizeMode=ResizeMode.NoResize, Background=Brushes.Transparent, Foreground=TextColor, ShowInTaskbar=false };
+        var frame = new Border { Margin=new Thickness(12), CornerRadius=new CornerRadius(16), Background=RGB("#141414"), BorderBrush=RGB("#494040"), BorderThickness=new Thickness(1), Effect=new System.Windows.Media.Effects.DropShadowEffect { BlurRadius=20, ShadowDepth=2, Opacity=.45 } };
+        var layout=new DockPanel(); frame.Child=layout;
+        var header=new DockPanel { Margin=new Thickness(18,10,12,8) }; DockPanel.SetDock(header,Dock.Top); layout.Children.Add(header);
+        var close=FlatMenuButton("×",window.Close,true); DockPanel.SetDock(close,Dock.Right); header.Children.Add(close);
+        var caption=Text(title,16,TextColor,true); header.Children.Add(caption);
+        caption.MouseLeftButtonDown+=(_,e)=>{if(e.LeftButton==System.Windows.Input.MouseButtonState.Pressed) window.DragMove();};
+        var separator=new Border { Height=1, Background=BorderColor, Margin=new Thickness(16,0,16,0) }; DockPanel.SetDock(separator,Dock.Top); layout.Children.Add(separator);
+        layout.Children.Add(Scroll(content)); window.Content=frame;
+        window.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape){window.Close();e.Handled=true;}};
+        window.ShowDialog();
+    }
+    void OpenSettings() { var panel=new StackPanel { Margin=new Thickness(24) }; panel.Children.Add(Text("SETTINGS",24,TextColor,true)); panel.Children.Add(Text("General and Appearance settings are planned for Alpha 4 and 5.")); ShowAux("BANGPad - Settings",panel); }
+    void OpenAbout() { var panel=new StackPanel { Margin=new Thickness(24) }; panel.Children.Add(new Image { Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png")), Height=100 }); panel.Children.Add(Text("BANGPad — 0.3.0 Alpha 1 HF4",22,AccentColor,true)); panel.Children.Add(Text("Precision without compromise.")); panel.Children.Add(new TextBlock { Text="Controller customization, directional deadzones, calibration, response curves and virtual output. Developed by Doshino. Powered by HIDMaestro and HidHide.", TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,16,0,16) }); panel.Children.Add(MakeButton("Community / Discord",OpenCommunity)); panel.Children.Add(MakeButton("GitHub",()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad") { UseShellExecute=true }))); ShowAux("About BANGPad",panel,560,420); }
+    void CloseTuning() { CloseCurve(); var close=leaveTuning; leaveTuning=null; close?.Invoke(); }
+    Action? leaveTuning;
+    void OpenCleanup() { CloseTuning(); if(!bridge.PhysicalConnected) { tuningHost.Content=stickScroll; MessageBox.Show("Connect a controller first."); return; } var panel=new CalibrationWindow(bridge); leaveTuning=panel.Dispose; tuningHost.Content=Scroll(panel); }
+
+    void CloseCurve() { var close = leaveCurve; leaveCurve = null; close?.Invoke(); }
+    void ShowDashboard() { LeavePage(); pageHost.Content = dashboard; }
+    void LeavePage() { CloseTuning(); var close = leavePage; leavePage = null; close?.Invoke(); pageHost.Content = null; if (stickTuning != null) tuningHost.Content = stickScroll; }
+    void ShowPage(UIElement page, Action? cleanup = null) { LeavePage(); pageHost.Content = page; leavePage = cleanup; SetMenu(false); }
+    async void TogglePower() { if(powerBusy || starting || stopping) return; powerBusy=true; powerButton.IsEnabled=false; try { if(cancel==null) Connect(); else { stopping=true; powerButton.Content="Stopping..."; virtualOutput?.Stop(); cancel.Cancel(); } await Task.Delay(750); } finally { powerBusy=false; powerButton.IsEnabled=!starting&&!stopping; } }
+    void OpenCalibration() { if (!bridge.PhysicalConnected) { MessageBox.Show("Connect a controller first."); return; } var panel = new CalibrationWindow(bridge); ShowPage(panel, panel.Dispose); }
+    void OpenCommunity() { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://discord.gg/My2Dyr3SbV") { UseShellExecute = true }); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
+
     ProfileManager? profiles;
     readonly TextBlock profileStatus = new();
     readonly TextBlock curveStatus = new();
@@ -126,7 +224,7 @@ public class MainWindow : Window
     readonly TextBlock outputValues = new();
 
     readonly Dictionary<string, Slider> sliders = new();
-    readonly Dictionary<string, TextBlock> values = new();
+    readonly Dictionary<string, TextBox> values = new();
     readonly Dictionary<string, Button> outerButtons = new();
     readonly Dictionary<string, Button> innerButtons = new();
 
@@ -167,7 +265,8 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.2.0 Beta";
+        Title = "BANGPad - 0.3.0 Alpha 1 HF4";
+        UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
         Width = 1450;
@@ -202,8 +301,9 @@ public class MainWindow : Window
 
         Closing += (_, e) =>
         {
+            CloseCurve();
             if (!ConfirmProfileChanges()) { e.Cancel = true; return; }
-            performanceWindow?.Close();
+            LeavePage();
             timer.Stop();
             virtualOutput?.Dispose();
             cancel?.Cancel();
@@ -229,6 +329,8 @@ public class MainWindow : Window
                 <Setter Property="BorderThickness" Value="1"/>
                 <Setter Property="Padding" Value="12,9"/>
                 <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                <Setter Property="VerticalContentAlignment" Value="Center"/>
 
                 <Setter Property="Template">
                     <Setter.Value>
@@ -244,8 +346,8 @@ public class MainWindow : Window
                                 Padding="{TemplateBinding Padding}">
 
                                 <ContentPresenter
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"/>
+                                    HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                    VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
 
                             </Border>
 
@@ -505,7 +607,7 @@ public class MainWindow : Window
             Margin = new Thickness(16)
         };
 
-        Content = root;
+        var shell = new Grid(); shell.Children.Add(root); Content = shell;
 
         // HEADER
 
@@ -527,24 +629,11 @@ public class MainWindow : Window
 
         header.Children.Add(actions);
 
-        actions.Children.Add(
-            MakeButton("Reconnect", Connect)
-        );
-
-        actions.Children.Add(
-            MakeButton("Disconnect", () => { virtualOutput?.Stop(); cancel?.Cancel(); })
-        );
-
-        actions.Children.Add(
-            MakeButton("HidHide", OpenHidHide)
-        );
-
-        actions.Children.Add(MakeButton("Calibration", () =>
-        {
-            if (!bridge.PhysicalConnected) { MessageBox.Show("Connect a controller first."); return; }
-            new CalibrationWindow(bridge) { Owner = this }.ShowDialog();
-        }));
-
+        var nav = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
+        DockPanel.SetDock(nav, Dock.Left); header.Children.Add(nav);
+        nav.Children.Add(MakeButton("☰", () => SetMenu(!menuOpen)));
+        powerButton = MakeButton("⏻ Start", TogglePower); nav.Children.Add(powerButton);
+        actions.Children.Add(MakeButton("Save Profile", () => { CloseCurve(); SaveProfile(); }));
         var virtualButton = MakeButton(
             "Virtual Output: OFF",
             () => { }
@@ -555,7 +644,7 @@ public class MainWindow : Window
         virtualOutput = new VirtualOutput(bridge, virtualButton);
 
         actions.Children.Add(virtualButton);
-        actions.Children.Add(MakeButton("Performance", OpenPerformance));
+
 
         var branding = new StackPanel();
 
@@ -580,7 +669,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "0.2.0 BETA",
+            "0.3.0 ALPHA 1 HF4",
             11,
             MutedColor
         );
@@ -642,7 +731,24 @@ public class MainWindow : Window
             }
         );
 
-        root.Children.Add(columns);
+        dashboard = columns;
+        var body = new Grid(); root.Children.Add(body);
+        body.Children.Add(pageHost); pageHost.Content = dashboard;
+        var menu = new StackPanel();
+        menuShade = new Border { Background=Brushes.Black, Opacity=0, Visibility=Visibility.Collapsed }; shell.Children.Add(menuShade); menuShade.MouseLeftButtonDown += (_,_)=>SetMenu(false);
+        sidebar = new Border { Child=Scroll(menu), Background=new LinearGradientBrush(Color.FromArgb(239,48,22,25),Color.FromArgb(225,15,15,17),90), BorderBrush=RGB("#664444"), BorderThickness=new Thickness(1), CornerRadius=new CornerRadius(18), Margin=new Thickness(12), Width=310, Opacity=0, HorizontalAlignment=HorizontalAlignment.Left, VerticalAlignment=VerticalAlignment.Stretch, Padding=new Thickness(16), Visibility=Visibility.Collapsed, RenderTransform=menuSlide };
+        shell.Children.Add(sidebar);
+        var menuHeader = new Grid { Margin=new Thickness(4,4,4,12), Height=36 };
+        var menuClose = FlatMenuButton("×",()=>SetMenu(false),true);
+        menuClose.HorizontalAlignment=HorizontalAlignment.Right; menuClose.VerticalAlignment=VerticalAlignment.Center; menuHeader.Children.Add(menuClose);
+        menu.Children.Add(menuHeader);
+        menu.Children.Add(new Border { Height=1, Background=RGB("#554F3030"), Margin=new Thickness(10,0,10,10) });
+        void Nav(string label, Action action) { menu.Children.Add(FlatMenuButton(label,()=>{SetMenu(false);action();})); }
+        Nav("⌂   Dashboard",ShowDashboard); Nav("▤   Presets / Profiles",LoadProfile);
+        Nav("◇   Controller",()=>{var panel=new StackPanel { Margin=new Thickness(20) }; panel.Children.Add(Text("CONTROLLER",22,TextColor,true)); panel.Children.Add(Text(bridge.PhysicalConnected?physicalModel+" | "+physicalConnection:"No controller connected")); panel.Children.Add(MakeButton("Open HidHide",OpenHidHide)); ShowAux("Controller",panel);});
+        Nav("◎   Calibration",OpenCalibration); Nav("∿   Performance",OpenPerformance); Nav("⚙   Settings",OpenSettings); Nav("♧   Community",OpenCommunity); Nav("ⓘ   About",OpenAbout);
+        PreviewKeyDown += (_,e)=>{if(menuOpen && e.Key==System.Windows.Input.Key.Escape){SetMenu(false);e.Handled=true;}};
+
 
         // ======================================
         // LEFT PANEL
@@ -748,10 +854,11 @@ public class MainWindow : Window
         // MIDDLE PANEL - OUTER SHAPE
         // ======================================
 
-        var outerPanel = new StackPanel();
+        var outerLayout = new DockPanel();
+        var outerPanel = new UniformGrid { Rows=4, Columns=1 };
 
         var outerTitle = Text(
-            "OUTER SHAPE",
+            "DEADZONE SHAPE",
             13,
             TextColor,
             true
@@ -760,7 +867,7 @@ public class MainWindow : Window
         outerTitle.HorizontalAlignment =
             HorizontalAlignment.Center;
 
-        outerPanel.Children.Add(outerTitle);
+        DockPanel.SetDock(outerTitle,Dock.Top); outerLayout.Children.Add(outerTitle); outerLayout.Children.Add(outerPanel);
 
         AddOuterShape(
             outerPanel,
@@ -780,7 +887,11 @@ public class MainWindow : Window
             "Square"
         );
 
-        var outerCard = Card(Scroll(outerPanel));
+        var customShape = MakeButton("Custom Shape", () => {});
+        var customContent=new StackPanel(); customContent.Children.Add(new Image { Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png")), Width=64, Height=64, Stretch=Stretch.Uniform });
+        customContent.Children.Add(Text("Custom Shape",13,TextColor,true));
+        customShape.Content=new Viewbox { Child=customContent, Stretch=Stretch.Uniform, StretchDirection=StretchDirection.DownOnly }; customShape.IsEnabled=false; customShape.ToolTip="Custom shape editor planned for a later update"; customShape.Margin=new Thickness(0,8,0,0); outerPanel.Children.Add(customShape);
+        var outerCard = Card(outerLayout);
 
         outerCard.Margin =
             new Thickness(12, 0, 12, 0);
@@ -807,10 +918,25 @@ public class MainWindow : Window
 
         tuningPanel.Children.Add(tuningTitle);
 
-        Heading(
-            tuningPanel,
-            "Directional Deadzones"
-        );
+        var tabs = new UniformGrid { Columns = 4, Margin = new Thickness(0, 10, 0, 0) };
+        tuningPanel.Children.Add(tabs);
+        tabs.Children.Add(MakeButton("Stick Tuning", () => { CloseTuning(); tuningHost.Content = stickScroll; }));
+        tabs.Children.Add(MakeButton("Advanced", () => { CloseTuning(); tuningHost.Content = advancedScroll; }));
+        tabs.Children.Add(MakeButton("Response Curve", EditCurve));
+        tabs.Children.Add(MakeButton("Stick Clean-up", OpenCleanup));
+        foreach(Button tab in tabs.Children) {
+            string label=tab.Content?.ToString() ?? "";
+            tab.FontSize=14; tab.FontWeight=FontWeights.SemiBold;
+            tab.Padding=new Thickness(5,10,5,10); tab.Margin=new Thickness(2); tab.MinHeight=42;
+            tab.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+            tab.Content=new Viewbox { Stretch=Stretch.Uniform, StretchDirection=StretchDirection.DownOnly, Child=new TextBlock { Text=label, FontSize=14, FontWeight=FontWeights.SemiBold, TextWrapping=TextWrapping.NoWrap, TextAlignment=TextAlignment.Center } };
+            tab.ToolTip=label;
+            System.Windows.Automation.AutomationProperties.SetName(tab,label);
+        }
+        tuningPanel.Children.Add(tuningHost);
+        stickTuning = new StackPanel(); advancedTuning = new StackPanel();
+        tuningPanel = stickTuning;
+        Heading(tuningPanel, "Directional Deadzones");
 
         // Y AXIS
 
@@ -939,6 +1065,7 @@ public class MainWindow : Window
 
         // RESPONSE CURVE
 
+        tuningPanel = advancedTuning;
         Heading(tuningPanel, "Response Curve");
 
         AddSlider(
@@ -975,7 +1102,9 @@ public class MainWindow : Window
             MakeButton("Reset Settings", ResetSettings)
         );
 
-        var tuningCard = Card(Scroll(tuningPanel));
+        stickScroll = Scroll(stickTuning); advancedScroll = Scroll(advancedTuning);
+        tuningHost.Content = stickScroll;
+        var tuningCard = Card(Scroll((UIElement)tabs.Parent));
 
         Grid.SetColumn(tuningCard, 2);
 
@@ -1070,9 +1199,8 @@ public class MainWindow : Window
 
         var button = new Button
         {
-            Content = content,
-            Height = 125,
-            Margin = new Thickness(0, 12, 0, 0)
+            Content = new Viewbox { Child=content, Stretch=Stretch.Uniform, StretchDirection=StretchDirection.DownOnly },
+            Margin = new Thickness(0, 8, 0, 0)
         };
 
         button.Click += (_, _) =>
@@ -1130,7 +1258,7 @@ public class MainWindow : Window
             action
         );
 
-        button.FontSize = 11;
+        button.FontSize = 13;
 
         button.Padding =
             new Thickness(9, 5, 9, 5);
@@ -1222,13 +1350,16 @@ public class MainWindow : Window
 
         var row = new DockPanel();
 
-        var number = new TextBlock
+        var number = new TextBox
         {
             Text = "0.000",
             Foreground = AccentColor,
             FontFamily = new FontFamily("Consolas"),
             FontSize = 13,
-            MinWidth = 65,
+            Width = 78,
+            Background = ControlColor,
+            BorderBrush = BorderColor,
+            Padding = new Thickness(4),
             TextAlignment = TextAlignment.Right
         };
 
@@ -1244,10 +1375,10 @@ public class MainWindow : Window
         {
             Minimum = minimum,
             Maximum = maximum,
-            TickFrequency = 0.005,
+            TickFrequency = 0.001,
             SmallChange = 0.005,
             LargeChange = 0.05,
-            IsSnapToTickEnabled = true,
+            IsSnapToTickEnabled = false,
             IsMoveToPointEnabled = true
         };
 
@@ -1258,11 +1389,19 @@ public class MainWindow : Window
         slider.ValueChanged += (_, _) =>
         {
             number.Text =
-                slider.Value.ToString("F3");
+                slider.Value.ToString("F3", System.Globalization.CultureInfo.InvariantCulture);
 
             Update();
         };
 
+        void CommitNumber() {
+            string input = number.Text.Trim().Replace(',', '.');
+            if (double.TryParse(input, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) && double.IsFinite(v))
+                slider.Value = Math.Clamp(Math.Round(v, 3), minimum, maximum);
+            number.Text = slider.Value.ToString("F3", System.Globalization.CultureInfo.InvariantCulture);
+        }
+        number.LostKeyboardFocus += (_, _) => CommitNumber();
+        number.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { CommitNumber(); e.Handled = true; } else if (e.Key == System.Windows.Input.Key.Escape) { number.Text = slider.Value.ToString("F3", System.Globalization.CultureInfo.InvariantCulture); e.Handled = true; } };
         container.Children.Add(slider);
 
         panel.Children.Add(container);
@@ -1381,9 +1520,15 @@ public class MainWindow : Window
 
     void SelectStick(int index)
     {
+        if (selectedStick == index) return;
+        bool curve = leaveCurve != null, cleanup = leaveTuning != null;
+        bool advanced = ReferenceEquals(tuningHost.Content, advancedScroll);
+        CloseTuning();
         selectedStick = index;
-
         Load();
+        if (curve) EditCurve();
+        else if (cleanup) OpenCleanup();
+        else tuningHost.Content = advanced ? advancedScroll : stickScroll;
     }
 
     void Load()
@@ -1427,7 +1572,7 @@ public class MainWindow : Window
         foreach (var item in sliders)
         {
             values[item.Key].Text =
-                item.Value.Value.ToString("F3");
+                item.Value.Value.ToString("F3", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         RefreshButtons();
@@ -1486,6 +1631,7 @@ public class MainWindow : Window
         curveStatus.Text = custom ? "Custom curve active" : "Exponent curve active";
         curveStatus.Foreground = AccentColor;
         sliders["Curve"].IsEnabled = !custom;
+        values["Curve"].IsEnabled = !custom;
     }
 
     void EditCurve()
@@ -1494,13 +1640,17 @@ public class MainWindow : Window
         int stick = selectedStick;
         void Preview(ResponseCurve? curve)
         {
-            var t = original with { CustomCurve = curve };
+            var t = (stick == 0 ? bridge.Left : bridge.Right) with { CustomCurve = curve };
             if (stick == 0) bridge.Left = t; else bridge.Right = t;
+            RefreshProfileStatus();
         }
-        var editor = new ResponseCurveWindow(original, stick == 0 ? "Left Stick" : "Right Stick", Preview, () => bridge.Latest, stick == 1) { Owner = this };
-        try { if (editor.ShowDialog() != true) Preview(original.CustomCurve); }
-        catch { Preview(original.CustomCurve); throw; }
-        finally { Load(); RefreshProfileStatus(); }
+        CloseTuning();
+        original = Current;
+        ResponseCurveWindow? editor = null;
+        void Finish(bool apply) { leaveCurve = null; editor?.Dispose(); if (!apply) { var t = stick == 0 ? bridge.Left : bridge.Right; t = t with { CustomCurve = original.CustomCurve }; if (stick == 0) bridge.Left = t; else bridge.Right = t; } Load(); tuningHost.Content = stickScroll; }
+        editor = new ResponseCurveWindow(original, stick == 0 ? "Left Stick" : "Right Stick", Preview, () => bridge.Latest, stick == 1, Finish);
+        leaveCurve = () => Finish(false);
+        tuningHost.Content = editor;
     }
 
     void ResetSettings()
@@ -1556,7 +1706,7 @@ public class MainWindow : Window
     void LoadProfile()
     {
         if (profiles == null) { MessageBox.Show("Profiles unavailable."); return; }
-        new ProfileWindow(profiles, () => bridge.Tunings, ActivateProfile, SaveProfile) { Owner = this }.ShowDialog();
+        ShowPage(new ProfileWindow(profiles, () => bridge.Tunings, ActivateProfile, SaveProfile));
         RefreshProfileStatus();
     }
 
@@ -1569,6 +1719,7 @@ public class MainWindow : Window
         var dialog = new Window { Title = "Select controller", Owner = this,
             Width = 560, Height = 320, WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = BackgroundColor, Foreground = TextColor };
+        UseDarkCaption(dialog);
         var panel = new DockPanel { Margin = new Thickness(16) };
         var confirm = MakeButton("Connect selected controller", () => dialog.DialogResult = true);
         DockPanel.SetDock(confirm, Dock.Bottom);
@@ -1588,8 +1739,8 @@ public class MainWindow : Window
 
     async void Connect()
     {
-        if (cancel != null)
-            return;
+        if (cancel != null || starting || stopping) return;
+        starting=true; powerButton.IsEnabled=false; powerButton.Content="Starting...";
 
         try
         {
@@ -1618,6 +1769,9 @@ public class MainWindow : Window
             cancel = new CancellationTokenSource();
 
             connected = true;
+            stopping = false;
+            var readyTimer = new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(100) };
+            readyTimer.Tick += (_,_)=>{ if(cancel==null || stopping) { readyTimer.Stop(); return; } if(bridge.PhysicalConnected) { readyTimer.Stop(); starting=false; powerButton.Content="⏻ Stop"; powerButton.IsEnabled=!powerBusy; } }; readyTimer.Start();
 
             status.Text =
                 $"● {model} | {adapter.Connection} | Physical Input";
@@ -1649,18 +1803,18 @@ public class MainWindow : Window
         finally
         {
             connected = false;
-
+            virtualOutput?.Stop();
+            await Task.Delay(750);
             cancel?.Dispose();
             cancel = null;
+            starting = stopping = false; powerButton.Content = "⏻ Start"; powerButton.IsEnabled = !powerBusy;
         }
     }
 
     void OpenPerformance()
     {
-        if (performanceWindow != null) { performanceWindow.Activate(); return; }
-        performanceWindow = new PerformanceWindow(bridge, history) { Owner = this };
-        performanceWindow.Closed += (_, _) => performanceWindow = null;
-        performanceWindow.Show();
+        var panel = new PerformanceWindow(bridge, history);
+        ShowPage(panel, panel.Dispose);
     }
 
     void OpenHidHide()

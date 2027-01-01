@@ -7,7 +7,7 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 namespace StickLab;
 
-public sealed class ResponseCurveWindow : Window
+public sealed class ResponseCurveWindow : UserControl, IDisposable
 {
     const double W=480,H=300,X=48,Y=20;
     readonly Canvas graph=new(){Width=550,Height=365,Background=Brushes.Transparent};
@@ -23,13 +23,13 @@ public sealed class ResponseCurveWindow : Window
     int drag=-1;
     static Brush B(string hex)=>new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
     readonly Brush accent=B("#FF3333"), muted=B("#AAAAAA");
-    public ResponseCurveWindow(Tuning original,string stick,Action<ResponseCurve?> preview,Func<Bridge.Sample> sample,bool right)
+    public ResponseCurveWindow(Tuning original,string stick,Action<ResponseCurve?> preview,Func<Bridge.Sample> sample,bool right, Action<bool> finish)
     {
         this.original=original;this.preview=preview;this.sample=sample;this.right=right;
         curve=original.CustomCurve;
         if(curve!=null){points[0]=curve.P25;points[1]=curve.P50;points[2]=curve.P75;}
-        Title="BANGPad - Response Curve | "+stick; Width=650;Height=650;MinWidth=570;MinHeight=580;
-        WindowStartupLocation=WindowStartupLocation.CenterOwner;Background=B("#080808");Foreground=B("#F2F2F2");
+         
+        Background=B("#080808");Foreground=B("#F2F2F2");
         var root=new StackPanel{Margin=new Thickness(18)};Content=new ScrollViewer{Content=root,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         root.Children.Add(new TextBlock{Text="RESPONSE CURVE — "+stick,FontSize=21,FontWeight=FontWeights.SemiBold});
         var presets=new WrapPanel{Margin=new Thickness(0,8,0,8)};root.Children.Add(presets);
@@ -44,14 +44,15 @@ public sealed class ResponseCurveWindow : Window
         root.Children.Add(new TextBlock{Text="Drag the three red points vertically. The curve preserves direction and uses the selected outer shape's magnitude.",TextWrapping=TextWrapping.Wrap,Foreground=muted,Margin=new Thickness(4)});
         var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};root.Children.Add(actions);
         Add(actions,"Reset to linear",()=>Set(.25,.5,.75));
-        Add(actions,"Cancel",()=>{DialogResult=false;});
-        Add(actions,"Apply",()=>{DialogResult=true;});
+        Add(actions,"Cancel",()=>{finish(false);});
+        Add(actions,"Apply",()=>{finish(true);});
         graph.MouseLeftButtonDown+=(_,e)=>{if(curve==null)return;var p=e.GetPosition(graph);int i=(int)Math.Round((p.X-X)/W*4)-1;if(i<0||i>2||Math.Abs(p.X-(X+W*(i+1)/4))>22||Math.Abs(p.Y-(Y+H*(1-points[i])))>22)return;drag=i;graph.CaptureMouse();Move(p.Y);};
         graph.MouseMove+=(_,e)=>{if(drag>=0&&e.LeftButton==MouseButtonState.Pressed)Move(e.GetPosition(graph).Y);};
         graph.MouseLeftButtonUp+=(_,_)=>{drag=-1;graph.ReleaseMouseCapture();};
         graph.LostMouseCapture+=(_,_)=>drag=-1;
-        timer.Tick+=(_,_)=>UpdateLive();Closed+=(_,_)=>timer.Stop();timer.Start();Draw();
+        timer.Tick+=(_,_)=>UpdateLive();timer.Start();Draw();
     }
+    public void Dispose() { timer.Stop(); if (graph.IsMouseCaptured) graph.ReleaseMouseCapture(); }
     void Move(double y){points[drag]=Math.Clamp(Math.Round((1-(y-Y)/H)*1000)/1000,drag==0?0:points[drag-1],drag==2?1:points[drag+1]);Set(points[0],points[1],points[2]);}
     void Set(double a,double b,double c){curve=new ResponseCurve(a,b,c);points[0]=a;points[1]=b;points[2]=c;preview(curve);Draw();}
     double Eval(double x)=>curve?.Evaluate(x)??Math.Pow(x,original.Curve);

@@ -13,7 +13,11 @@ virtual controller software for Windows.
 ![Framework](https://img.shields.io/badge/.NET-10-512BD4)
 ![Status](https://img.shields.io/badge/status-Active%20Development-green)
 
+<<<<<<< HEAD
 [Download BANGPad 0.2.0 Beta](https://github.com/Doshino/BANGPad/releases/tag/v0.2.0-beta)
+=======
+[Download BANGPad 0.2.0 Beta](https://github.com/Doshino/BANGPad/releases/tag/v0.2.0-beta) · [Join the Discord community](https://discord.gg/My2Dyr3SbV)
+>>>>>>> main
 
 ## Overview
 
@@ -582,3 +586,11 @@ Developed by [Doshino](https://github.com/Doshino).
 ---
 
 **BANGPad — Precision without compromise.**
+
+## Community
+
+Join the [BANGPad Discord server](https://discord.gg/My2Dyr3SbV) to share feedback, report controller compatibility issues, and discuss presets. When reporting an issue, include the BANGPad version, controller model, connection type, and reproduction steps.
+
+## Upcoming: 0.3.0
+
+Planned interface improvements include integrated navigation, a collapsible sidebar, unified Start/Stop controls, redesigned profiles, controller selection and application settings. These features are planned and are not included in the current 0.2.0 Beta.

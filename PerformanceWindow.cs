@@ -11,7 +11,7 @@ using Microsoft.Win32;
 
 namespace StickLab;
 
-public sealed class PerformanceWindow : Window
+public sealed class PerformanceWindow : UserControl, IDisposable
 {
     readonly Bridge bridge;
     readonly PerformanceHistory history;
@@ -26,8 +26,8 @@ public sealed class PerformanceWindow : Window
     public PerformanceWindow(Bridge bridge, PerformanceHistory history)
     {
         this.bridge=bridge; this.history=history;
-        Title="BANGPad - Performance Analytics"; Width=920; Height=790; MinWidth=620; MinHeight=520;
-        WindowStartupLocation=WindowStartupLocation.CenterOwner; Background=B("#080808"); Foreground=B("#F2F2F2");
+         
+         Background=B("#080808"); Foreground=B("#F2F2F2");
         var root=new DockPanel { Margin=new Thickness(18) }; Content=root;
         var header=new StackPanel(); DockPanel.SetDock(header,Dock.Top); root.Children.Add(header);
         header.Children.Add(new TextBlock { Text="PERFORMANCE ANALYTICS", FontSize=24, FontWeight=FontWeights.SemiBold });
@@ -36,7 +36,7 @@ public sealed class PerformanceWindow : Window
         range.SelectedIndex=1; actions.Children.Add(range);
         Button Add(string text,Action action) { var b=new Button {Content=text,Margin=new Thickness(4),Padding=new Thickness(10,7,10,7),Background=B("#202020"),Foreground=Foreground}; b.Click+=(_,_)=>action();actions.Children.Add(b);return b; }
         Button pause=null!; pause=Add("Pause visualization",()=>{paused=!paused;pause.Content=paused?"Resume visualization":"Pause visualization";if(!paused)Refresh();});
-        Add("Reset statistics",()=>{if(MessageBox.Show(this,"Clear analytics history and session statistics?","Performance",MessageBoxButton.YesNo)==MessageBoxResult.Yes){history.Reset(bridge);Refresh();}});
+        Add("Reset statistics",()=>{if(MessageBox.Show(Window.GetWindow(this),"Clear analytics history and session statistics?","Performance",MessageBoxButton.YesNo)==MessageBoxResult.Yes){history.Reset(bridge);Refresh();}});
         Add("Export CSV",Export);
         live.Margin=new Thickness(0,8,0,8); header.Children.Add(live);
         var body=new StackPanel(); root.Children.Add(new ScrollViewer {Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
@@ -50,8 +50,9 @@ public sealed class PerformanceWindow : Window
         summary.Margin=new Thickness(8);body.Children.Add(summary);
         body.Children.Add(new TextBlock {Text="Session averages are averages of sampled rolling windows, not per-report statistics. Internal time is not end-to-end latency. History is retained in RAM for up to five minutes.",TextWrapping=TextWrapping.Wrap,Foreground=B("#AAAAAA"),Margin=new Thickness(8)});
         range.SelectionChanged+=(_,_)=>{if(!paused)Refresh();};
-        timer.Tick+=(_,_)=>{if(!paused)Refresh();}; Loaded+=(_,_)=>{Refresh();timer.Start();}; Closed+=(_,_)=>timer.Stop();
+        timer.Tick+=(_,_)=>{if(!paused)Refresh();}; Loaded+=(_,_)=>{Refresh();timer.Start();};
     }
+    public void Dispose() => timer.Stop();
     void Refresh()
     {
         var data=history.Points; double now=history.Elapsed;
@@ -82,7 +83,7 @@ public sealed class PerformanceWindow : Window
     }
     void Export()
     {
-        var d=new SaveFileDialog {Filter="CSV files|*.csv",DefaultExt=".csv",AddExtension=true,FileName="bangpad-performance.csv"};if(d.ShowDialog(this)!=true)return;
-        try {using var writer=new StreamWriter(d.FileName);writer.WriteLine("elapsed_s,connected,virtual,physical_hz,virtual_submissions_s,engine_us,submit_us,internal_us,p95_us,p99_us,max_us,jitter_ms,reports,invalid,submit_errors_window_counter,window_count");foreach(var x in history.Points){var p=x.Metrics;writer.WriteLine(FormattableString.Invariant($"{x.Seconds:F3},{x.Connected},{x.Virtual},{p.PhysicalHz:F3},{p.VirtualHz:F3},{p.EngineMean:F4},{p.SubmitMean:F4},{p.TotalMean:F4},{p.P95:F4},{p.P99:F4},{p.Max:F4},{p.Jitter:F6},{x.Reports},{x.Invalid},{p.Errors},{p.Count}"));}MessageBox.Show(this,"History exported.","Performance");}catch(Exception ex){MessageBox.Show(this,ex.Message,"Export failed");}
+        var d=new SaveFileDialog {Filter="CSV files|*.csv",DefaultExt=".csv",AddExtension=true,FileName="bangpad-performance.csv"};if(d.ShowDialog(Window.GetWindow(this))!=true)return;
+        try {using var writer=new StreamWriter(d.FileName);writer.WriteLine("elapsed_s,connected,virtual,physical_hz,virtual_submissions_s,engine_us,submit_us,internal_us,p95_us,p99_us,max_us,jitter_ms,reports,invalid,submit_errors_window_counter,window_count");foreach(var x in history.Points){var p=x.Metrics;writer.WriteLine(FormattableString.Invariant($"{x.Seconds:F3},{x.Connected},{x.Virtual},{p.PhysicalHz:F3},{p.VirtualHz:F3},{p.EngineMean:F4},{p.SubmitMean:F4},{p.TotalMean:F4},{p.P95:F4},{p.P99:F4},{p.Max:F4},{p.Jitter:F6},{x.Reports},{x.Invalid},{p.Errors},{p.Count}"));}MessageBox.Show(Window.GetWindow(this),"History exported.","Performance");}catch(Exception ex){MessageBox.Show(Window.GetWindow(this),ex.Message,"Export failed");}
     }
 }

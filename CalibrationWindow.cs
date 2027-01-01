@@ -8,7 +8,7 @@ using System.Windows.Threading;
 
 namespace StickLab;
 
-public sealed class CalibrationWindow : Window
+public sealed class CalibrationWindow : UserControl, IDisposable
 {
     readonly Bridge bridge;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(33) };
@@ -26,10 +26,10 @@ public sealed class CalibrationWindow : Window
     public CalibrationWindow(Bridge bridge)
     {
         this.bridge = bridge; draft = bridge.Calibration;
-        Title = "BANGPad — Analog Calibration";
-        Width = 1000; Height = 720; MinWidth = 780; MinHeight = 540;
-        MaxHeight = SystemParameters.WorkArea.Height;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        
+        
+        
+        
         Background = Bg; Foreground = TextBg; FontSize = 13;
         var root = new DockPanel { Margin = new Thickness(18) };
         Content = root;
@@ -51,8 +51,9 @@ public sealed class CalibrationWindow : Window
         Select(0); Refresh();
         info.Text = "Select a stick and release it to sample its center, or start an independent circularity test.";
         timer.Tick += (_,_) => Draw(); timer.Start();
-        Closed += (_,_) => { timer.Stop(); StopCapture(); };
+        
     }
+    public void Dispose() { timer.Stop(); StopCapture(); }
     void Add(Panel panel, Button b, string label, Action action)
     {
         b.Content=label; b.Margin=new Thickness(3); b.Padding=new Thickness(8,7,8,7); b.Background=ControlBg; b.Foreground=TextBg; b.BorderBrush=Edge;
