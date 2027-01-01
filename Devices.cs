@@ -220,8 +220,9 @@ public static class Devices
                         ) ?? "";
 
                     log.Add($"HID: {path}");
+                    if (!physical.ContainsKey(path)) continue;
                     var adapter = ControllerRegistry.Find(path);
-                    if (adapter == null || !physical.ContainsKey(path))
+                    if (adapter == null)
                         continue;
 
                     log.Add($"  {adapter.Model} candidate");

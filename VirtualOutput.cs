@@ -16,6 +16,7 @@ public sealed class VirtualOutput : IDisposable
     string? physicalPath;
     string lastError = "";
     bool hidden;
+    bool physicalOnly;
 
     public VirtualOutput(Bridge bridge, Button button)
     {
@@ -28,7 +29,7 @@ public sealed class VirtualOutput : IDisposable
         timer.Start();
     }
 
-    public void SetPhysicalPath(string path) => physicalPath = path;
+    public void SetPhysicalPath(string path) { physicalPath = path; physicalOnly = false; }
 
     void Report(Exception ex)
     {
@@ -46,7 +47,7 @@ public sealed class VirtualOutput : IDisposable
     void Toggle(object sender, RoutedEventArgs e)
     {
         if (bridge.VirtualRequested || bridge.VirtualConnected) { Stop(); return; }
-        if (!bridge.PhysicalConnected || physicalPath == null) return;
+        if (!bridge.PhysicalConnected || physicalPath == null || physicalOnly) return;
         lastError = "";
         bridge.SetVirtualOutput(true);
     }
@@ -58,8 +59,8 @@ public sealed class VirtualOutput : IDisposable
             catch (Exception ex) { Stop(); Report(ex); }
         }
         if (hidden && (!bridge.VirtualConnected || !bridge.VirtualRequested)) Stop();
-        button.IsEnabled = bridge.PhysicalConnected;
-        button.Content = bridge.VirtualConnected && hidden ? "Virtual Output: ON" :
+        button.IsEnabled = bridge.PhysicalConnected && !physicalOnly;
+        button.Content = physicalOnly ? "Virtual Output: unavailable" : bridge.VirtualConnected && hidden ? "Virtual Output: ON" :
             bridge.VirtualRequested ? "Virtual Output: Starting..." : "Virtual Output: OFF";
         button.Background = new SolidColorBrush(bridge.VirtualConnected && hidden ?
             Color.FromRgb(25,71,53) : Color.FromRgb(32,32,32));

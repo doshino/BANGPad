@@ -162,7 +162,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.2.0 Alpha 2.2";
+        Title = "BANGPad - 0.2.0 Alpha 4.2";
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
         Width = 1450;
@@ -575,7 +575,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "0.2.0 ALPHA 2.2",
+            "0.2.0 ALPHA 4.2",
             11,
             MutedColor
         );

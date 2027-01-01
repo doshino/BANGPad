@@ -21,7 +21,7 @@ public static class ControllerRegistry
     {
         foreach (var adapter in adapters)
             if (adapter.Matches(path)) return adapter;
-        return null;
+        return GenericHidAdapter.TryCreate(path);
     }
 
     public static IControllerAdapter Resolve(string path) => Find(path)
