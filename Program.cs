@@ -163,7 +163,7 @@ public class MainWindow : Window
     readonly Polyline trail=new(){Stroke=AccentColor,StrokeThickness=1,Opacity=.55,IsHitTestVisible=false};
     int trailStick=-1;
     void OpenSettings()=>ShowAux("BANGPad - Settings",new SettingsPage(settings,ApplySettings),940,690);
-    async Task ApplySettings(AppSettings next){if(next.StartWithWindows!=settings.StartWithWindows)await AppSettings.Startup(next.StartWithWindows);next.Save();settings=next;AppTheme.Apply(settings);if(Content is FrameworkElement root)AppTheme.ScaleRoot(root);Topmost=settings.AlwaysOnTop;if(!settings.AutoReconnect)reconnectWanted=false;if(!settings.RememberController)rememberedPath=null;}
+    async Task ApplySettings(AppSettings next){if(next.StartWithWindows!=settings.StartWithWindows)await AppSettings.Startup(next.StartWithWindows);next.Save();settings=next;AppTheme.Apply(settings);if(Content is FrameworkElement root)AppTheme.ScaleRoot(root);Topmost=settings.AlwaysOnTop;if(!settings.AutoReconnect)reconnectWanted=false;if(!settings.RememberController){rememberedPath=null;try{File.Delete(ControllerPreferencePath);}catch{}}}
     void RestoreTray(){Show();WindowState=WindowState.Normal;Activate();if(tray!=null)tray.Visible=false;}
     void HideTray(){if(tray==null)return;tray.Visible=true;Hide();if(settings.Notifications)tray.ShowBalloonTip(1500,"BANGPad","Running in the background",System.Windows.Forms.ToolTipIcon.Info);}
     void InitTray(){tray=new System.Windows.Forms.NotifyIcon{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??System.Drawing.SystemIcons.Application,Text="BANGPad"};var menu=new System.Windows.Forms.ContextMenuStrip();menu.Items.Add("Open BANGPad",null,(_,_)=>Dispatcher.Invoke(RestoreTray));menu.Items.Add("Exit",null,(_,_)=>Dispatcher.Invoke(()=>{exitRequested=true;Close();}));tray.ContextMenuStrip=menu;tray.DoubleClick+=(_,_)=>Dispatcher.Invoke(RestoreTray);}
@@ -173,7 +173,7 @@ public class MainWindow : Window
         var panel=new StackPanel{Margin=new Thickness(24)};
         var hero=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};hero.Children.Add(AppTheme.Logo(88));
         var title=Text("BANGPad",30,AccentColor,true);title.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(title);
-        var version=Text("0.3.0 Alpha 5 HF6",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
+        var version=Text("0.3.0 Alpha 6 HF1",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
         var info=new StackPanel();info.Children.Add(Text("Precision without compromise",19,TextColor,true));info.Children.Add(new TextBlock{Text="Controller customization, directional deadzones, calibration, response curves and virtual output.",Foreground=MutedColor,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,12)});info.Children.Add(Text("Developed by Doshino  •  HIDMaestro & HidHide",13,MutedColor));
         panel.Children.Add(new Border{Child=info,Background=RGB("#191919"),BorderBrush=RGB("#383838"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(18),Margin=new Thickness(0,18,0,12)});
         var links=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};links.Children.Add(AppTheme.ActionButton("↗  GitHub",()=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad"){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(ex.Message);}}));links.Children.Add(AppTheme.ActionButton("♧  Community / Discord",OpenCommunity));panel.Children.Add(links);ShowAux("About BANGPad",panel,620,490);
@@ -193,7 +193,6 @@ public class MainWindow : Window
     ProfileManager? profiles;
     Button? quickProfiles;
     Popup? profilePopup;
-    bool refreshingProfiles;
     readonly List<StickPair> undoHistory=new(), redoHistory=new();
     StickPair? historyPair;
     bool historyBusy;
@@ -320,7 +319,6 @@ public class MainWindow : Window
     int selectedStick = 0;
 
     bool loading = true;
-    bool connected = false;
 
     bool advancedY = false;
     bool advancedX = false;
@@ -347,7 +345,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.3.0 Alpha 5 HF6";
+        Title = "BANGPad - 0.3.0 Alpha 6 HF1";
         UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
@@ -778,7 +776,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "0.3.0 ALPHA 5 HF6",
+            "0.3.0 ALPHA 6",
             11,
             MutedColor
         );
@@ -1775,7 +1773,7 @@ public class MainWindow : Window
         var editor=new CustomShapeEditor(original.CustomBoundary ?? CustomShape.Circle,
             shape=>Set(original with { OuterShape="Custom", CustomBoundary=shape }),
             ()=>applied=true);
-        ShowAux("Custom Shape — "+(stick==0?"Left Stick":"Right Stick"),editor,760,720);
+        ShowAux("Custom Shape — "+(stick==0?"Left Stick":"Right Stick"),editor,900,760);
         if(!applied) Set(original);
         Load();
     }
@@ -1898,7 +1896,7 @@ public class MainWindow : Window
             () => starting || stopping || powerBusy || cancel != null,
             path => { reconnectWanted=false; Connect(path); },
             () => { reconnectWanted=false; if(cancel!=null && !stopping) { stopping=true; powerButton.IsEnabled=false; powerButton.Content="Stopping..."; virtualOutput?.Stop(); cancel.Cancel(); } },
-            () => virtualOutput?.ToggleOutput(), () => virtualOutput?.IsHidden == true, OpenHidHide);
+            () => virtualOutput?.ToggleOutput(), () => virtualOutput?.IsHidden == true, OpenHidHide, () => settings, OpenSettings);
         ShowPage(panel,panel.Dispose);
     }
     async void Connect(string? preferred = null, bool automatic = false)
@@ -1919,7 +1917,7 @@ public class MainWindow : Window
             var adapter=ControllerRegistry.Resolve(devicePath);
             activeDevicePath=devicePath; virtualOutput?.SetPhysicalPath(devicePath);
             physicalModel=adapter.Model; physicalConnection=adapter.Connection;
-            cancel=new CancellationTokenSource(); connected=true; attempted=true;
+            cancel=new CancellationTokenSource(); attempted=true;
             readyTimer=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(100) };
             readyTimer.Tick+=(_,_)=> { if(bridge.PhysicalConnected && !stopping && !closingApp) { wasReady=true; if(settings.RememberController)RememberController(devicePath); if(settings.AutoVirtual&&!bridge.VirtualRequested&&!bridge.VirtualConnected)virtualOutput?.ToggleOutput(); starting=false; powerButton.Content="⏻ Stop"; powerButton.IsEnabled=!powerBusy; readyTimer.Stop(); } };
             readyTimer.Start();
@@ -1933,7 +1931,7 @@ public class MainWindow : Window
         {
             readyTimer?.Stop();
             if(settings.AutoReconnect && attempted && !stopping && !closingApp && (wasReady || automatic)) reconnectWanted=true;
-            connected=false; activeDevicePath=null; virtualOutput?.Stop();
+            activeDevicePath=null; virtualOutput?.Stop();
             await Task.Delay(750);
             cancel?.Dispose(); cancel=null; starting=stopping=false;
             if(!closingApp) { powerButton.Content="⏻ Start"; powerButton.IsEnabled=!powerBusy; }
@@ -2274,6 +2272,8 @@ public class MainWindow : Window
         const double c = 200;
         const double r = 190;
 
+        if (IsVisible && ReferenceEquals(pageHost.Content, dashboard))
+        {
         var t = Current;
 
         // Rebuild geometry only when settings change.
@@ -2347,6 +2347,8 @@ public class MainWindow : Window
 
         outputValues.Text =
             $"X: {output.x:F4}\nY: {output.y:F4}";
+
+        }
 
         if (bridge.PhysicalConnected)
         {
