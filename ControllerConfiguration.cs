@@ -15,6 +15,15 @@ public sealed class ControllerConfiguration
     public List<StickPair> Undo { get; } = new();
     public List<StickPair> Redo { get; } = new();
     readonly string calibrationPath;
+    readonly string outputPath;
+    public string OutputChoice { get; private set; } = VirtualOutputRegistry.Auto;
+    public void SaveOutputChoice(string choice)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+        File.WriteAllText(outputPath + ".tmp", JsonSerializer.Serialize(choice));
+        File.Move(outputPath + ".tmp", outputPath, true);
+        OutputChoice = choice;
+    }
     public ControllerConfiguration(string path, ProfileManager baseline, CalibrationSettings legacy)
     {
         var root = Path.Combine(AppStorage.Folder, "Controllers");
@@ -23,6 +32,8 @@ public sealed class ControllerConfiguration
         bool first = !Directory.Exists(root) || !Directory.EnumerateFiles(root, "calibration.json", SearchOption.AllDirectories).Any();
         Profiles = new ProfileManager(folder, baseline.Data);
         calibrationPath = Path.Combine(folder, "calibration.json");
+        outputPath = Path.Combine(folder, "output.json");
+        try { if (File.Exists(outputPath)) OutputChoice = JsonSerializer.Deserialize<string>(File.ReadAllText(outputPath)) ?? VirtualOutputRegistry.Auto; } catch { OutputChoice = VirtualOutputRegistry.Auto; }
         if (File.Exists(calibrationPath))
             Calibration = JsonSerializer.Deserialize<CalibrationSettings>(File.ReadAllText(calibrationPath)) ?? throw new IOException("Invalid device calibration.");
         else { Calibration = first ? legacy : new CalibrationSettings(); SaveCalibration(Calibration); }

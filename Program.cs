@@ -76,7 +76,7 @@ public class MainWindow : Window
     static readonly Brush VirtualOnLightBackground = new SolidColorBrush(Color.FromRgb(187,247,208));
     static readonly Brush VirtualOnLightForeground = new SolidColorBrush(Color.FromRgb(22,101,52));
     static readonly Brush VirtualOnForeground = new SolidColorBrush(Color.FromRgb(86,212,155));
-    Button sessionButton = null!, outputButton = null!;
+    Button sessionButton = null!, outputButton = null!, outputTypeButton = null!;
     VirtualOutput? virtualOutput => sessions.Selected is { } selected && outputs.TryGetValue(selected,out var output) ? output : null;
     readonly ContentControl pageHost = new();
     readonly ContentControl tuningHost = new();
@@ -184,7 +184,7 @@ public class MainWindow : Window
         var panel=new StackPanel{Margin=new Thickness(24)};
         var hero=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};hero.Children.Add(AppTheme.Logo(88));
         var title=Text("BANGPad",30,AccentColor,true);title.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(title);
-        var version=Text("0.4.0 Alpha 2.3",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
+        var version=Text("0.4.0 Alpha 2.4.1 HF1",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
         var info=new StackPanel();info.Children.Add(Text("Precision without compromise",19,TextColor,true));info.Children.Add(new TextBlock{Text="Controller customization, directional deadzones, calibration, response curves and virtual output.",Foreground=MutedColor,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,12)});info.Children.Add(Text("Developed by Doshino  •  HIDMaestro & HidHide",13,MutedColor));
         panel.Children.Add(new Border{Child=info,Background=RGB("#191919"),BorderBrush=RGB("#383838"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(18),Margin=new Thickness(0,18,0,12)});
         var links=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};links.Children.Add(AppTheme.ActionButton("↗  GitHub",()=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad"){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(ex.Message);}}));links.Children.Add(AppTheme.ActionButton("♧  Community / Discord",OpenCommunity));panel.Children.Add(links);ShowAux("About BANGPad",panel,620,490);
@@ -209,6 +209,7 @@ public class MainWindow : Window
     void SaveSelectedCalibration(CalibrationSettings next) { if(selectedConfiguration is {} config) config.SaveCalibration(next); else next.Save(); }
     Button? quickProfiles;
     Popup? profilePopup;
+    Popup? outputPopup;
     readonly List<StickPair> idleUndo=new(), idleRedo=new();
     List<StickPair> undoHistory => selectedConfiguration?.Undo ?? idleUndo;
     List<StickPair> redoHistory => selectedConfiguration?.Redo ?? idleRedo;
@@ -362,7 +363,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.4.0 Alpha 2.3";
+        Title = "BANGPad - 0.4.0 Alpha 2.4.1 HF1";
         UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
@@ -781,6 +782,9 @@ public class MainWindow : Window
         sessionButton=MakeButton("Controllers: 0",OpenControllers);
         nav.Children.Add(sessionButton);
 
+        outputTypeButton = MakeButton("Automatic (Native)  ▾", OpenOutputTypes);
+        outputTypeButton.ToolTip = "Virtual controller type";
+        actions.Children.Add(outputTypeButton);
         actions.Children.Add(virtualButton);
 
 
@@ -803,7 +807,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "0.4.0 ALPHA 2.3",
+            "0.4.0 ALPHA 2.4.1 HF1",
             11,
             MutedColor
         );
@@ -1942,7 +1946,54 @@ public class MainWindow : Window
         if(starting||stopping||closingApp||sessions.Selected?.Path==path)return;
         CloseTuning();
         if(profilePopup!=null)profilePopup.IsOpen=false;
+        if(outputPopup!=null)outputPopup.IsOpen=false;
         sessions.Select(path);RefreshSessionSelection();
+    }
+    void OpenOutputTypes()
+    {
+        if (outputPopup?.IsOpen == true) { outputPopup.IsOpen = false; return; }
+        if (sessions.Selected is not {} session || selectedConfiguration is not {} config) return;
+        if (profilePopup != null) profilePopup.IsOpen = false;
+        var profile = ControllerRegistry.Resolve(session.Path).Profile;
+        var current = VirtualOutputRegistry.Normalize(config.OutputChoice, profile);
+        var list = new StackPanel();
+        list.Children.Add(new TextBlock { Text = "VIRTUAL CONTROLLER", Foreground = MutedColor, FontSize = 11, Margin = new Thickness(12,8,8,6) });
+        var advanced = new StackPanel { Visibility = Visibility.Collapsed };
+        foreach (var choice in VirtualOutputRegistry.MainOptions)
+        {
+            bool other = choice == VirtualOutputRegistry.Other;
+            bool available = other || VirtualOutputRegistry.IsAvailable(choice, profile);
+            var row = FlatMenuButton("", () => {
+                if (other) { advanced.Visibility = advanced.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible; return; }
+                if (sessions.Selected != session) { if (outputPopup != null) outputPopup.IsOpen = false; return; }
+                try { config.SaveOutputChoice(choice); RefreshSessions(); }
+                catch (Exception ex) { MessageBox.Show(ex.Message); }
+                finally { if (outputPopup != null) outputPopup.IsOpen = false; }
+            }, adaptive: true);
+            row.FontSize = 13;
+            row.Padding = new Thickness(10,10,10,10);
+            row.Background = SelectedColor;
+            row.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            row.IsEnabled = available;
+            row.Opacity = available ? 1 : 0.45;
+            var content = new Grid();
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
+            content.Children.Add(new TextBlock { Text = choice == current ? "✓" : "", Foreground = AccentColor, VerticalAlignment = VerticalAlignment.Center });
+            var name = new TextBlock { Text = choice, Foreground = TextColor, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(name,1); content.Children.Add(name);
+            if (other) { var arrow = new TextBlock { Text = "▾", Foreground = MutedColor }; Grid.SetColumn(arrow,2); content.Children.Add(arrow); }
+            row.Content = content;
+            if (!available) { row.ToolTip = "Cross-model encoder not implemented yet"; ToolTipService.SetShowOnDisabled(row,true); }
+            if (other) list.Children.Add(new Border { Height = 1, Background = BorderColor, Margin = new Thickness(8,4,8,4) });
+            list.Children.Add(row);
+        }
+        advanced.Children.Add(new TextBlock { Text = "Advanced encoders — coming later", Foreground = MutedColor, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(34,5,8,10) });
+        list.Children.Add(advanced);
+        outputPopup = new Popup { PlacementTarget = outputTypeButton, Placement = PlacementMode.Bottom, VerticalOffset = 7, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade, StaysOpen = false,
+            Child = new Border { Width = 260, Padding = new Thickness(7), CornerRadius = new CornerRadius(12), Background = PanelColor, BorderBrush = BorderColor, BorderThickness = new Thickness(1), Child = list } };
+        outputPopup.IsOpen = true;
     }
     void ToggleSelectedOutput()
     {
@@ -2015,6 +2066,14 @@ public class MainWindow : Window
         powerButton.Content=starting?"Starting...":stopping?"Stopping...":sessions.Selected==null?"⏻ Start":"⏻ Stop";
         powerButton.IsEnabled=!starting&&!stopping;
         outputButton.IsEnabled=bridge.PhysicalConnected&&!stopping;
+        outputTypeButton.IsEnabled=sessions.Selected!=null&&!starting&&!stopping;
+        var outputChoice = sessions.Selected is {} session && selectedConfiguration is {} cfg
+            ? VirtualOutputRegistry.Normalize(cfg.OutputChoice, ControllerRegistry.Resolve(session.Path).Profile)
+            : VirtualOutputRegistry.Auto;
+        var outputLabel = outputChoice + "  ▾";
+        if (!Equals(outputTypeButton.Content, outputLabel)) outputTypeButton.Content = outputLabel;
+        outputTypeButton.ToolTip = "Virtual controller type: " + outputChoice;
+        if (!outputTypeButton.IsEnabled && outputPopup != null) outputPopup.IsOpen = false;
         bool on=bridge.VirtualConnected&&virtualOutput?.IsHidden==true;
         outputButton.Content=on?"Virtual Output: ON":bridge.VirtualRequested?"Virtual Output: Starting...":"Virtual Output: OFF";
         outputButton.Background=on?(settings.Mode=="Light"?VirtualOnLightBackground:VirtualOnBackground):RGB("#202020");outputButton.Foreground=on?(settings.Mode=="Light"?VirtualOnLightForeground:VirtualOnForeground):RGB("#F2F2F2");
