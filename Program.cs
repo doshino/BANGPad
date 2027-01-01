@@ -163,7 +163,7 @@ public class MainWindow : Window
         window.ShowDialog();
     }
     void OpenSettings() { var panel=new StackPanel { Margin=new Thickness(24) }; panel.Children.Add(Text("SETTINGS",24,TextColor,true)); panel.Children.Add(Text("General and Appearance settings are planned for Alpha 4 and 5.")); ShowAux("BANGPad - Settings",panel); }
-    void OpenAbout() { var panel=new StackPanel { Margin=new Thickness(24) }; panel.Children.Add(new Image { Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png")), Height=100 }); panel.Children.Add(Text("BANGPad — 0.3.0 Alpha 2 HF2",22,AccentColor,true)); panel.Children.Add(Text("Precision without compromise.")); panel.Children.Add(new TextBlock { Text="Controller customization, directional deadzones, calibration, response curves and virtual output. Developed by Doshino. Powered by HIDMaestro and HidHide.", TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,16,0,16) }); panel.Children.Add(MakeButton("Community / Discord",OpenCommunity)); panel.Children.Add(MakeButton("GitHub",()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad") { UseShellExecute=true }))); ShowAux("About BANGPad",panel,560,420); }
+    void OpenAbout() { var panel=new StackPanel { Margin=new Thickness(24) }; panel.Children.Add(new Image { Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png")), Height=100 }); panel.Children.Add(Text("BANGPad — 0.3.0 Alpha 3",22,AccentColor,true)); panel.Children.Add(Text("Precision without compromise.")); panel.Children.Add(new TextBlock { Text="Controller customization, directional deadzones, calibration, response curves and virtual output. Developed by Doshino. Powered by HIDMaestro and HidHide.", TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,16,0,16) }); panel.Children.Add(MakeButton("Community / Discord",OpenCommunity)); panel.Children.Add(MakeButton("GitHub",()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad") { UseShellExecute=true }))); ShowAux("About BANGPad",panel,560,420); }
     void CloseTuning() { CloseCurve(); var close=leaveTuning; leaveTuning=null; close?.Invoke(); }
     Action? leaveTuning;
     void OpenCleanup() { CloseTuning(); if(!bridge.PhysicalConnected) { tuningHost.Content=stickScroll; MessageBox.Show("Connect a controller first."); return; } var panel=new CalibrationWindow(bridge); leaveTuning=panel.Dispose; tuningHost.Content=Scroll(panel); }
@@ -172,7 +172,7 @@ public class MainWindow : Window
     void ShowDashboard() { LeavePage(); pageHost.Content = dashboard; }
     void LeavePage() { CloseTuning(); var close = leavePage; leavePage = null; close?.Invoke(); pageHost.Content = null; if (stickTuning != null) tuningHost.Content = stickScroll; }
     void ShowPage(UIElement page, Action? cleanup = null) { LeavePage(); pageHost.Content = page; leavePage = cleanup; SetMenu(false); }
-    async void TogglePower() { if(powerBusy || starting || stopping) return; powerBusy=true; powerButton.IsEnabled=false; try { if(cancel==null) Connect(); else { stopping=true; powerButton.Content="Stopping..."; virtualOutput?.Stop(); cancel.Cancel(); } await Task.Delay(750); } finally { powerBusy=false; powerButton.IsEnabled=!starting&&!stopping; } }
+    async void TogglePower() { if(powerBusy || starting || stopping) return; powerBusy=true; powerButton.IsEnabled=false; try { if(cancel==null) { reconnectWanted=false; Connect(); } else { reconnectWanted=false; stopping=true; powerButton.Content="Stopping..."; virtualOutput?.Stop(); cancel.Cancel(); } await Task.Delay(750); } finally { powerBusy=false; powerButton.IsEnabled=!starting&&!stopping; } }
     void OpenCalibration() { if (!bridge.PhysicalConnected) { MessageBox.Show("Connect a controller first."); return; } var panel = new CalibrationWindow(bridge); ShowPage(panel, panel.Dispose); }
     void OpenCommunity() { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://discord.gg/My2Dyr3SbV") { UseShellExecute = true }); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
 
@@ -310,7 +310,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.3.0 Alpha 2 HF2";
+        Title = "BANGPad - 0.3.0 Alpha 3";
         UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
@@ -342,12 +342,13 @@ public class MainWindow : Window
 
         timer.Start();
 
-        Loaded += (_, _) => Connect();
+        Loaded += (_, _) => { LoadControllerPreference(); reconnectTimer.Tick += (_, _) => { if (!closingApp && reconnectWanted && !powerBusy && !starting && !stopping && cancel == null) Connect(rememberedPath, true); }; reconnectTimer.Start(); Connect(null, true); };
 
         Closing += (_, e) =>
         {
             CloseCurve();
             if (!ConfirmProfileChanges()) { e.Cancel = true; return; }
+            closingApp = true; reconnectWanted = false; reconnectTimer.Stop();
             LeavePage();
             timer.Stop();
             virtualOutput?.Dispose();
@@ -738,7 +739,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "0.3.0 ALPHA 2 HF2",
+            "0.3.0 ALPHA 3",
             11,
             MutedColor
         );
@@ -814,7 +815,7 @@ public class MainWindow : Window
         menu.Children.Add(new Border { Height=1, Background=RGB("#554F3030"), Margin=new Thickness(10,0,10,10) });
         void Nav(string label, Action action) { menu.Children.Add(FlatMenuButton(label,()=>{SetMenu(false);action();})); }
         Nav("⌂   Dashboard",ShowDashboard); Nav("▤   Presets / Profiles",LoadProfile);
-        Nav("◇   Controller",()=>{var panel=new StackPanel { Margin=new Thickness(20) }; panel.Children.Add(Text("CONTROLLER",22,TextColor,true)); panel.Children.Add(Text(bridge.PhysicalConnected?physicalModel+" | "+physicalConnection:"No controller connected")); panel.Children.Add(MakeButton("Open HidHide",OpenHidHide)); ShowAux("Controller",panel);});
+        Nav("◇   Controller", OpenControllers);
         Nav("◎   Calibration",OpenCalibration); Nav("∿   Performance",OpenPerformance); Nav("⚙   Settings",OpenSettings); Nav("♧   Community",OpenCommunity); Nav("ⓘ   About",OpenAbout);
         PreviewKeyDown += (_,e)=>{if(menuOpen && e.Key==System.Windows.Input.Key.Escape){SetMenu(false);e.Handled=true;}};
 
@@ -1842,77 +1843,57 @@ public class MainWindow : Window
             ? paths[list.SelectedIndex] : null;
     }
 
-    async void Connect()
+    readonly DispatcherTimer reconnectTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    bool closingApp, reconnectWanted;
+    string? rememberedPath, activeDevicePath;
+    string ControllerPreferencePath => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BANGPad", "controller.json");
+    void LoadControllerPreference() { try { if(File.Exists(ControllerPreferencePath)) rememberedPath=JsonSerializer.Deserialize<string>(File.ReadAllText(ControllerPreferencePath)); } catch { } }
+    void RememberController(string path) { rememberedPath=path; try { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(ControllerPreferencePath)!); File.WriteAllText(ControllerPreferencePath,JsonSerializer.Serialize(path)); } catch { } }
+    void OpenControllers()
     {
-        if (cancel != null || starting || stopping) return;
+        var panel = new ControllerPage(bridge, () => activeDevicePath, () => rememberedPath,
+            () => starting || stopping || powerBusy || cancel != null,
+            path => { reconnectWanted=false; Connect(path); },
+            () => { reconnectWanted=false; if(cancel!=null && !stopping) { stopping=true; powerButton.IsEnabled=false; powerButton.Content="Stopping..."; virtualOutput?.Stop(); cancel.Cancel(); } },
+            () => virtualOutput?.ToggleOutput(), () => virtualOutput?.IsHidden == true, OpenHidHide);
+        ShowPage(panel,panel.Dispose);
+    }
+    async void Connect(string? preferred = null, bool automatic = false)
+    {
+        if (closingApp || cancel != null || starting || stopping) return;
         starting=true; powerButton.IsEnabled=false; powerButton.Content="Starting...";
-
+        DispatcherTimer? readyTimer=null;
+        bool attempted=false, wasReady=false;
         try
         {
-            HidHideManager.Authorize();
-            var devices = Devices.Find();
-
-            if (devices.Length == 0)
-            {
-                status.Text =
-                    "No supported physical controller detected.";
-
-                status.Foreground = AccentColor;
-
-                return;
-            }
-
-            string? devicePath = devices.Length == 1 ? devices[0] : SelectController(devices);
-            if (devicePath == null) { status.Text = "Controller selection cancelled."; return; }
-            virtualOutput?.SetPhysicalPath(devicePath);
-
-            var adapter = ControllerRegistry.Resolve(devicePath);
-            string model = adapter.Model;
-
-            physicalModel = model;
-            physicalConnection = adapter.Connection;
-            cancel = new CancellationTokenSource();
-
-            connected = true;
-            stopping = false;
-            var readyTimer = new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(100) };
-            readyTimer.Tick += (_,_)=>{ if(cancel==null || stopping) { readyTimer.Stop(); return; } if(bridge.PhysicalConnected) { readyTimer.Stop(); starting=false; powerButton.Content="⏻ Stop"; powerButton.IsEnabled=!powerBusy; } }; readyTimer.Start();
-
-            status.Text =
-                $"● {model} | {adapter.Connection} | Physical Input";
-
-            status.Foreground = GreenColor;
-
-            var token = cancel.Token;
-
-            await Task.Run(() =>
-                bridge.ReadPhysical(
-                    devicePath,
-                    token
-                )
-            );
-
-            status.Text = "Controller disconnected.";
-            status.Foreground = MutedColor;
+            var devices = await Task.Run(() => { HidHideManager.Authorize(); return Devices.Find(); });
+            if(closingApp) return;
+            if(devices.Length==0) { status.Text="No supported physical controller detected."; status.Foreground=MutedColor; if(automatic) reconnectWanted=true; return; }
+            string? devicePath = Array.Find(devices,p=>string.Equals(p,preferred??rememberedPath,StringComparison.OrdinalIgnoreCase));
+            if(devicePath==null && preferred!=null) { status.Text="Selected controller unavailable."; return; }
+            if(devicePath==null) devicePath=devices.Length==1?devices[0]:automatic?null:SelectController(devices);
+            if(devicePath==null) { status.Text="Select a controller from the Controller page."; return; }
+            var adapter=ControllerRegistry.Resolve(devicePath);
+            activeDevicePath=devicePath; virtualOutput?.SetPhysicalPath(devicePath);
+            physicalModel=adapter.Model; physicalConnection=adapter.Connection;
+            cancel=new CancellationTokenSource(); connected=true; attempted=true;
+            readyTimer=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(100) };
+            readyTimer.Tick+=(_,_)=> { if(bridge.PhysicalConnected && !stopping && !closingApp) { wasReady=true; RememberController(devicePath); starting=false; powerButton.Content="⏻ Stop"; powerButton.IsEnabled=!powerBusy; readyTimer.Stop(); } };
+            readyTimer.Start();
+            var token=cancel.Token;
+            await Task.Run(()=>bridge.ReadPhysical(devicePath,token));
+            status.Text="Controller disconnected."; status.Foreground=MutedColor;
         }
-        catch (OperationCanceledException)
-        {
-            status.Text = "Controller disconnected.";
-            status.Foreground = MutedColor;
-        }
-        catch (Exception ex)
-        {
-            status.Text = $"Error: {ex.Message}";
-            status.Foreground = AccentColor;
-        }
+        catch(OperationCanceledException) { status.Text="Controller disconnected."; status.Foreground=MutedColor; }
+        catch(Exception ex) { status.Text=$"Error: {ex.Message}"; status.Foreground=AccentColor; }
         finally
         {
-            connected = false;
-            virtualOutput?.Stop();
+            readyTimer?.Stop();
+            if(attempted && !stopping && !closingApp && (wasReady || automatic)) reconnectWanted=true;
+            connected=false; activeDevicePath=null; virtualOutput?.Stop();
             await Task.Delay(750);
-            cancel?.Dispose();
-            cancel = null;
-            starting = stopping = false; powerButton.Content = "⏻ Start"; powerButton.IsEnabled = !powerBusy;
+            cancel?.Dispose(); cancel=null; starting=stopping=false;
+            if(!closingApp) { powerButton.Content="⏻ Start"; powerButton.IsEnabled=!powerBusy; }
         }
     }
 

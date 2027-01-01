@@ -44,7 +44,9 @@ public sealed class VirtualOutput : IDisposable
         finally { bridge.SetVirtualOutput(false); }
     }
 
-    void Toggle(object sender, RoutedEventArgs e)
+    public bool IsHidden => hidden;
+    void Toggle(object sender, RoutedEventArgs e) => ToggleOutput();
+    public void ToggleOutput()
     {
         if (bridge.VirtualRequested || bridge.VirtualConnected) { Stop(); return; }
         if (!bridge.PhysicalConnected || physicalPath == null || physicalOnly) return;
