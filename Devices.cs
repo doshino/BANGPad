@@ -1,4 +1,3 @@
-
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -221,12 +220,14 @@ public static class Devices
                         ) ?? "";
 
                     log.Add($"HID: {path}");
+                    if (!physical.ContainsKey(path)) continue;
                     var adapter = ControllerRegistry.Find(path);
-                    if (adapter == null || !physical.ContainsKey(path))
+                    if (adapter == null)
                         continue;
 
                     log.Add($"  {adapter.Model} candidate");
 
+                    if (adapter is XInputAdapter) { paths.Add(path); continue; }
                     using var handle = Open(path);
 
                     if (handle.IsInvalid)

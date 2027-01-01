@@ -6,6 +6,13 @@ public static class ControllerRegistry
 {
     static readonly IControllerAdapter[] adapters =
     {
+        new XInputAdapter(),
+        new DualSenseAdapter(false, false),
+        new DualSenseAdapter(true, false),
+        new DualSenseAdapter(false, true),
+        new DualSenseAdapter(true, true),
+        new DualShock4BluetoothAdapter(true),
+        new DualShock4BluetoothAdapter(false),
         new DualShock4Adapter(true),
         new DualShock4Adapter(false)
     };
@@ -14,7 +21,7 @@ public static class ControllerRegistry
     {
         foreach (var adapter in adapters)
             if (adapter.Matches(path)) return adapter;
-        return null;
+        return GenericHidAdapter.TryCreate(path);
     }
 
     public static IControllerAdapter Resolve(string path) => Find(path)

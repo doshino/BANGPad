@@ -181,31 +181,13 @@ public sealed class Bridge
 
         try
         {
-            using var handle = Devices.Open(path);
-
-            if (handle.IsInvalid)
-            {
-                int error =
-                    System.Runtime.InteropServices.Marshal
-                        .GetLastWin32Error();
-
-                throw new IOException(
-                    $"Physical controller error: {error}"
-                );
-            }
-
-            using var stream = new FileStream(
-                handle,
-                FileAccess.Read,
-                adapter.ReportLength,
-                true
-            );
+            using var stream = adapter.OpenInput(path);
 
             PhysicalConnected = true;
 
-            Status = "Physical input active";
+            Status = $"Physical input active ({stream.ReportLength} bytes)";
 
-            byte[] report = new byte[adapter.ReportLength];
+            byte[] report = new byte[stream.ReportLength];
             byte[] payload = new byte[adapter.PayloadLength];
 
             long previous = 0;
@@ -283,7 +265,7 @@ public sealed class Bridge
                     transition = true;
                     StopVirtual();
 
-                    Status = "Physical input active";
+                    Status = $"Physical input active ({stream.ReportLength} bytes)";
                 }
 
                 long start = Stopwatch.GetTimestamp();

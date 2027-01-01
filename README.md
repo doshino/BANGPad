@@ -1,7 +1,5 @@
 <p align="center"><img src="docs/images/logo.png" width="160" alt="BANGPad logo"></p>
 
-[![Download BANGPad](https://img.shields.io/badge/DOWNLOAD-BANGPad%20Beta%200.1.0-FF3333?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Doshino/BANGPad/releases/download/v0.1.0-beta/BANGPad-v0.1.0-beta-win-x64.zip)
-
 # BANGPad
 
 Formerly known as StickLab X.
@@ -9,11 +7,13 @@ Formerly known as StickLab X.
 Advanced controller deadzone customization and low-latency
 virtual controller software for Windows.
 
-![Version](https://img.shields.io/badge/version-0.1.0--beta-red)
+![Version](https://img.shields.io/badge/version-0.2.0--beta-red)
 ![Platform](https://img.shields.io/badge/platform-Windows-blue)
 ![Language](https://img.shields.io/badge/language-C%23-512BD4)
 ![Framework](https://img.shields.io/badge/.NET-10-512BD4)
 ![Status](https://img.shields.io/badge/status-Active%20Development-green)
+
+[Download BANGPad 0.2.0 Beta](https://github.com/Doshino/BANGPad/releases/tag/v0.2.0-beta) · [Join the Discord community](https://discord.gg/My2Dyr3SbV)
 
 ## Overview
 
@@ -224,21 +224,26 @@ saved calibration samples.
 
 ## Supported Controllers
 
+
 | Controller | Connection | Status |
 |---|---|---|
-| DualShock 4 V2 | USB | Validated |
-| DualShock 4 V1 | USB | Experimental |
-| DualShock 4 | Bluetooth | Planned |
-| DualSense | USB / Bluetooth | Planned |
-| Xbox One | USB / Wireless | Planned |
-| Xbox Series X/S | USB / Wireless | Planned |
-| Nintendo Switch Pro | USB / Bluetooth | Planned |
+| DualShock 4 V2 | USB / Bluetooth | Physically validated through Alpha 5 |
+| Flydigi Direwolf 2 (Xbox 360 mode) | XInput / USB interface | Physically validated in Alpha 3.2; retest pending |
+| DualShock 4 V1 | USB / Bluetooth | Experimental |
+| Xbox 360 compatible | USB XInput | Experimental except tested Flydigi |
+| Xbox One / Series | USB / wireless | Not confirmed; native detection not guaranteed |
+| DualSense / DualSense Edge | USB / Bluetooth | Experimental; simulated reports tested |
+| Generic HID | USB / Bluetooth | Experimental; compatible descriptors required |
+
+XInput detection currently targets VID 045E, PID 028E, IG interfaces. Connect only one physical XInput controller; close other virtual controller tools. Native Xbox One/Series and Bluetooth XInput support are not guaranteed. Generic HID requires compatible axes in a single report; this is not universal DirectInput support. Generic devices use Xbox 360 virtual output; Sony Bluetooth devices use corresponding USB virtual profiles. Generic mappings are editable JSON under `%LOCALAPPDATA%\BANGPad\HidMappings`, loaded on reconnect. No force feedback forwarding, adaptive triggers or haptic feedback support. Touchpad and motion forwarding are not physically validated for PS5. Calibration is not bound to a hardware serial; disable or recalibrate when changing controllers. If a crash leaves a device hidden, restore it using HidHide Configuration Client. No clean-machine validation or new controlled latency benchmark has been recorded.
+
+Report issues with controller model, connection, version, reproduction steps, and sanitized logs. Never include personal device identifiers or credentials.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    A[Physical Controller] --> B[HID Input Reader]
+    A[Physical Controller] --> B[HID / XInput Reader]
     B --> J[Controller Adapter]
     J --> K[Optional Calibration Engine]
     K --> C[BANGPad Deadzone Engine]
@@ -291,6 +296,7 @@ History is bounded in memory and CSV files are written only on demand.
 - .NET 10
 - Windows Presentation Foundation (WPF)
 - Windows HID API
+- XInput 1.4
 - Windows SetupAPI
 - HIDMaestro
 - HidHide
@@ -455,7 +461,15 @@ BANGPad/
 │   ├── ControllerState.cs
 │   ├── ControllerRegistry.cs
 │   ├── IControllerAdapter.cs
-│   └── DualShock4Adapter.cs
+│   ├── DualShock4Adapter.cs
+│   ├── DualShock4BluetoothAdapter.cs
+│   ├── DualSenseAdapter.cs
+│   ├── XInputAdapter.cs
+│   ├── GenericHidAdapter.cs
+│   ├── GenericHidMapping.cs
+│   ├── IControllerInput.cs
+│   ├── HidControllerInput.cs
+│   └── ControllerSelfTests.cs
 ├── Calibration.cs
 ├── CalibrationWindow.cs
 ├── Bridge.cs
@@ -480,40 +494,15 @@ BANGPad/
 
 ## Roadmap
 
-Current milestone: Beta 0.1.0 — distribution preparation.
-
-- [x] Physical controller input
-- [x] Directional deadzones
-- [x] Hard Snap
-- [x] Asymmetric axis configuration
-- [x] Independent inner and outer shapes
-- [x] Real-time input visualization
-- [x] HIDMaestro virtual controller
-- [x] Automatic HidHide integration
-- [x] Performance monitoring
-- [x] Modular controller adapter architecture
-- [ ] DualSense support
-- [ ] Xbox controller support
-- [ ] Bluetooth support
-- [x] Advanced profile management
-- [x] Controller calibration
-- [x] Independent circularity diagnostics
-- [x] Custom response curve editor
-- [x] Historical performance graphs
-- [x] Session analytics and CSV export
+- [x] Universal adapter architecture and device selection
+- [x] DualShock 4 Bluetooth
+- [x] Xbox 360-compatible XInput and virtual output
+- [x] Experimental DualSense / Edge and generic HID adapters
+- [x] Simulated controller report tests
+- [ ] Broader physical validation and native Xbox detection
 - [ ] End-to-end latency validation
 - [ ] Force feedback forwarding
-- [ ] Standalone installer
-- [x] Beta functional validation and rebranding
-- [ ] Portable Windows x64 distribution
-- [ ] Clean installation test
-- [ ] Public beta release
-
-### Upcoming milestones
-
-| Release | Planned focus |
-|---|---|
-| Beta 0.1.0 | Portable package, dependency review, clean installation test, and release |
+- [ ] Clean-machine installation testing
 
 ## Version History
 
@@ -534,9 +523,11 @@ Current milestone: Beta 0.1.0 — distribution preparation.
 | Alpha 0.0.13 | Performance history, session analytics, and CSV export |
 | Beta 0.1.0 | BANGPad rebranding, red and black theme, application icon, and settings migration |
 
+| Beta 0.2.0 | Bluetooth, XInput, experimental PS5 and generic HID support |
+
 ## Development Status
 
-BANGPad is currently in beta development. Beta 0.1.0 passed 20/20 functional checks covering branding, controller operation, HidHide, tuning, analytics, settings migration, and persistence. Public distribution is pending dependency redistribution review and clean installation testing. No new controlled timing benchmark was recorded for the Beta.
+BANGPad 0.2.0 Beta is based on Alpha 5, which passed 15/15 functional checks and 15/15 simulated report tests. Flydigi Direwolf 2 passed 24/24 functional checks in Alpha 3.2. Other new devices remain experimental. No new controlled latency benchmark or clean-machine test has been recorded.
 
 Alpha 0.0.10 passed 14/14 functional checks and HF1 passed 13/13
 functional checks on the tested DualShock 4 V2 USB setup.
@@ -591,3 +582,11 @@ Developed by [Doshino](https://github.com/Doshino).
 ---
 
 **BANGPad — Precision without compromise.**
+
+## Community
+
+Join the [BANGPad Discord server](https://discord.gg/My2Dyr3SbV) to share feedback, report controller compatibility issues, and discuss presets. When reporting an issue, include the BANGPad version, controller model, connection type, and reproduction steps.
+
+## Upcoming: 0.3.0
+
+Planned interface improvements include integrated navigation, a collapsible sidebar, unified Start/Stop controls, redesigned profiles, controller selection and application settings. These features are planned and are not included in the current 0.2.0 Beta.

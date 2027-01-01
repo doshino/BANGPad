@@ -39,7 +39,7 @@ public sealed class HidHideManager
             throw new InvalidOperationException("Disable inverse application mode in HidHide first.");
         string exe = Environment.ProcessPath ?? throw new IOException("Executable path unavailable.");
         if (Path.GetFileNameWithoutExtension(exe).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Launch StickLab.exe directly, not dotnet.exe.");
+            throw new InvalidOperationException("Launch BANGPad.exe directly, not dotnet.exe.");
         if (!Run("--app-list").Contains("\"" + exe + "\"", StringComparison.OrdinalIgnoreCase))
             Run("--app-reg", exe);
         if (!Run("--app-list").Contains("\"" + exe + "\"", StringComparison.OrdinalIgnoreCase))
@@ -54,7 +54,8 @@ public sealed class HidHideManager
         foreach (var device in group.GetProperty("devices").EnumerateArray()) {
             if (!device.GetProperty("present").GetBoolean()) continue;
             string parent = device.GetProperty("baseContainerDeviceInstancePath").GetString() ?? "";
-            if (!parent.StartsWith(@"USB\", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!parent.StartsWith(@"USB\", StringComparison.OrdinalIgnoreCase) &&
+                !parent.StartsWith(@"BTHENUM\", StringComparison.OrdinalIgnoreCase)) continue;
             string path = device.GetProperty("symbolicLink").GetString() ?? "";
             string id = device.GetProperty("deviceInstancePath").GetString() ?? "";
             if (path.Length > 0 && id.Length > 0) result[path] = id;
@@ -68,7 +69,7 @@ public sealed class HidHideManager
     {
         Authorize();
         if (!PhysicalDevices().TryGetValue(path, out var id))
-            throw new IOException("Physical USB device could not be verified.");
+            throw new IOException("Physical USB/Bluetooth device could not be verified.");
         string state = Run("--cloak-state");
         bool on = state.Contains("--cloak-on", StringComparison.OrdinalIgnoreCase);
         if (!on && !state.Contains("--cloak-off", StringComparison.OrdinalIgnoreCase))
