@@ -36,7 +36,7 @@ public sealed class ProfileManager
     }
     static void Check(Tuning t)
     {
-        if (t == null || t.Shape is not ("Disabled" or "Circular" or "Quadrada" or "Cruz" or "X") || t.OuterShape is not ("Default" or "Circular" or "Square")) throw new IOException("Invalid shape.");
+        if (t == null || t.Shape is not ("Disabled" or "Circular" or "Quadrada" or "Cruz" or "X") || t.OuterShape is not ("Default" or "Circular" or "Square" or "Custom")) throw new IOException("Invalid shape.");
         foreach (double v in new[] {t.Center,t.Up,t.Down,t.Left,t.Right,t.Outer})
             if (!double.IsFinite(v) || v < 0 || v > .95) throw new IOException("Invalid deadzone value.");
         if (!double.IsFinite(t.Curve) || t.Curve < .2 || t.Curve > 3) throw new IOException("Invalid curve.");

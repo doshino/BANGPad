@@ -118,7 +118,7 @@ public class MainWindow : Window
         };
     }
 
-    Button FlatMenuButton(string label, Action action, bool close = false)
+    Button FlatMenuButton(string label, Action action, bool close = false, bool adaptive = false)
     {
         const string markup = """
         <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -137,7 +137,8 @@ public class MainWindow : Window
             </ControlTemplate.Triggers>
         </ControlTemplate>
         """;
-        var b = new Button { Content=label, Template=(ControlTemplate)XamlReader.Parse(markup), Background=Brushes.Transparent, BorderThickness=new Thickness(0), Foreground=TextColor, FontSize=close?23:17, Padding=close?new Thickness(0):new Thickness(16,13,16,13), HorizontalContentAlignment=close?HorizontalAlignment.Center:HorizontalAlignment.Left, Cursor=System.Windows.Input.Cursors.Hand, Margin=close?new Thickness(0):new Thickness(2,3,2,3) };
+        var templateMarkup = adaptive ? markup.Replace("Background=\"#A0681818\"", "Background=\"{TemplateBinding Background}\"") : markup;
+        var b = new Button { Content=label, Template=(ControlTemplate)XamlReader.Parse(templateMarkup), Background=Brushes.Transparent, BorderThickness=new Thickness(0), Foreground=TextColor, FontSize=close?23:17, Padding=close?new Thickness(0):new Thickness(16,13,16,13), HorizontalContentAlignment=close?HorizontalAlignment.Center:HorizontalAlignment.Left, Cursor=System.Windows.Input.Cursors.Hand, Margin=close?new Thickness(0):new Thickness(2,3,2,3) };
         if(close) {
             b.Width=36; b.Height=36; b.ToolTip="Close";
             b.Content=new System.Windows.Shapes.Path { Data=Geometry.Parse("M 1,1 L 15,15 M 15,1 L 1,15"), Stroke=TextColor, StrokeThickness=1.8, StrokeStartLineCap=PenLineCap.Round, StrokeEndLineCap=PenLineCap.Round, Width=16, Height=16, Stretch=Stretch.Uniform, HorizontalAlignment=HorizontalAlignment.Center, VerticalAlignment=VerticalAlignment.Center };
@@ -162,7 +163,7 @@ public class MainWindow : Window
         window.ShowDialog();
     }
     void OpenSettings() { var panel=new StackPanel { Margin=new Thickness(24) }; panel.Children.Add(Text("SETTINGS",24,TextColor,true)); panel.Children.Add(Text("General and Appearance settings are planned for Alpha 4 and 5.")); ShowAux("BANGPad - Settings",panel); }
-    void OpenAbout() { var panel=new StackPanel { Margin=new Thickness(24) }; panel.Children.Add(new Image { Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png")), Height=100 }); panel.Children.Add(Text("BANGPad — 0.3.0 Alpha 1 HF4",22,AccentColor,true)); panel.Children.Add(Text("Precision without compromise.")); panel.Children.Add(new TextBlock { Text="Controller customization, directional deadzones, calibration, response curves and virtual output. Developed by Doshino. Powered by HIDMaestro and HidHide.", TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,16,0,16) }); panel.Children.Add(MakeButton("Community / Discord",OpenCommunity)); panel.Children.Add(MakeButton("GitHub",()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad") { UseShellExecute=true }))); ShowAux("About BANGPad",panel,560,420); }
+    void OpenAbout() { var panel=new StackPanel { Margin=new Thickness(24) }; panel.Children.Add(new Image { Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png")), Height=100 }); panel.Children.Add(Text("BANGPad — 0.3.0 Alpha 1.1 HF2",22,AccentColor,true)); panel.Children.Add(Text("Precision without compromise.")); panel.Children.Add(new TextBlock { Text="Controller customization, directional deadzones, calibration, response curves and virtual output. Developed by Doshino. Powered by HIDMaestro and HidHide.", TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,16,0,16) }); panel.Children.Add(MakeButton("Community / Discord",OpenCommunity)); panel.Children.Add(MakeButton("GitHub",()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad") { UseShellExecute=true }))); ShowAux("About BANGPad",panel,560,420); }
     void CloseTuning() { CloseCurve(); var close=leaveTuning; leaveTuning=null; close?.Invoke(); }
     Action? leaveTuning;
     void OpenCleanup() { CloseTuning(); if(!bridge.PhysicalConnected) { tuningHost.Content=stickScroll; MessageBox.Show("Connect a controller first."); return; } var panel=new CalibrationWindow(bridge); leaveTuning=panel.Dispose; tuningHost.Content=Scroll(panel); }
@@ -245,6 +246,7 @@ public class MainWindow : Window
     bool advancedX = false;
 
     string selectedOuter = "Default";
+    Button? customEditButton;
     string selectedInner = "Disabled";
 
     Tuning? lastGeometry;
@@ -265,7 +267,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.3.0 Alpha 1 HF4";
+        Title = "BANGPad - 0.3.0 Alpha 1.1 HF2";
         UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
@@ -669,7 +671,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "0.3.0 ALPHA 1 HF4",
+            "0.3.0 ALPHA 1.1 HF2",
             11,
             MutedColor
         );
@@ -887,10 +889,28 @@ public class MainWindow : Window
             "Square"
         );
 
-        var customShape = MakeButton("Custom Shape", () => {});
+        var customShape = MakeButton("Custom Shape", () => { selectedOuter = "Custom"; RefreshButtons(); Update(); });
         var customContent=new StackPanel(); customContent.Children.Add(new Image { Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png")), Width=64, Height=64, Stretch=Stretch.Uniform });
         customContent.Children.Add(Text("Custom Shape",13,TextColor,true));
-        customShape.Content=new Viewbox { Child=customContent, Stretch=Stretch.Uniform, StretchDirection=StretchDirection.DownOnly }; customShape.IsEnabled=false; customShape.ToolTip="Custom shape editor planned for a later update"; customShape.Margin=new Thickness(0,8,0,0); outerPanel.Children.Add(customShape);
+        customShape.Content=new Viewbox { Child=customContent, Stretch=Stretch.Uniform, StretchDirection=StretchDirection.DownOnly }; outerButtons["Custom"]=customShape; customShape.ToolTip="Activate custom outer shape";
+        customShape.Margin=new Thickness(0);
+        var customTile = new Grid { Margin=new Thickness(0,8,0,0) };
+        customTile.Children.Add(customShape);
+        var customEdit = FlatMenuButton("…", EditCustomShape, true, true);
+        customEditButton = customEdit;
+        customEdit.Background = RGB(selectedOuter == "Custom" ? "#A0808080" : "#A0681818");
+        var dots = new StackPanel { Orientation=Orientation.Horizontal, HorizontalAlignment=HorizontalAlignment.Center, VerticalAlignment=VerticalAlignment.Center };
+        for (int i=0; i<3; i++)
+            dots.Children.Add(new System.Windows.Shapes.Ellipse { Width=4, Height=4, Fill=TextColor, Margin=new Thickness(i==0?0:3,0,0,0) });
+        customEdit.Content = dots;
+        customEdit.Width=32; customEdit.Height=30;
+        customEdit.HorizontalAlignment=HorizontalAlignment.Right;
+        customEdit.VerticalAlignment=VerticalAlignment.Top;
+        customEdit.Margin=new Thickness(0,5,5,0);
+        customEdit.ToolTip="Configure custom shape";
+        System.Windows.Automation.AutomationProperties.SetName(customEdit,"Configure custom shape");
+        customTile.Children.Add(customEdit);
+        outerPanel.Children.Add(customTile);
         var outerCard = Card(outerLayout);
 
         outerCard.Margin =
@@ -1461,6 +1481,7 @@ public class MainWindow : Window
 
     void RefreshButtons()
     {
+        if (customEditButton != null) customEditButton.Background = RGB(selectedOuter == "Custom" ? "#A0808080" : "#A0681818");
         leftStickButton.Background =
             selectedStick == 0
                 ? SelectedColor
@@ -1615,7 +1636,8 @@ public class MainWindow : Window
             OuterShape: selectedOuter,
             AdvancedY: advancedY,
             AdvancedX: advancedX,
-            CustomCurve: Current.CustomCurve
+            CustomCurve: Current.CustomCurve,
+            CustomBoundary: Current.CustomBoundary
         );
 
         if (selectedStick == 0)
@@ -1632,6 +1654,19 @@ public class MainWindow : Window
         curveStatus.Foreground = AccentColor;
         sliders["Curve"].IsEnabled = !custom;
         values["Curve"].IsEnabled = !custom;
+    }
+
+    void EditCustomShape()
+    {
+        CloseTuning();
+        var original=Current; int stick=selectedStick; bool applied=false;
+        void Set(Tuning t) { if(stick==0) bridge.Left=t; else bridge.Right=t; lastGeometry=null; RefreshProfileStatus(); }
+        var editor=new CustomShapeEditor(original.CustomBoundary ?? CustomShape.Circle,
+            shape=>Set(original with { OuterShape="Custom", CustomBoundary=shape }),
+            ()=>applied=true);
+        ShowAux("Custom Shape — "+(stick==0?"Left Stick":"Right Stick"),editor,760,720);
+        if(!applied) Set(original);
+        Load();
     }
 
     void EditCurve()
@@ -2033,7 +2068,7 @@ public class MainWindow : Window
 
         // OUTER THRESHOLD
 
-        if (t.Outer > 0)
+        if (t.Outer > 0 && t.OuterShape != "Custom")
         {
             double limit =
                 r * (1 - t.Outer);
@@ -2086,7 +2121,13 @@ public class MainWindow : Window
 
         Shape boundary;
 
-        if (t.OuterShape == "Square")
+        if (t.OuterShape == "Custom")
+        {
+            var polygon=new Polygon { Stroke=AccentColor, StrokeThickness=1.5 };
+            for(int i=0;i<256;i++) { double a=i*Math.PI/128, v=(t.CustomBoundary??CustomShape.Circle).Radius(a); polygon.Points.Add(new Point(r+r*v*Math.Sin(a),r-r*v*Math.Cos(a))); }
+            boundary=polygon;
+        }
+        else if (t.OuterShape == "Square")
         {
             boundary = new Rectangle
             {

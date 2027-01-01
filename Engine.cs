@@ -14,7 +14,8 @@ public record Tuning(
     string OuterShape = "Default",
     bool AdvancedY = false,
     bool AdvancedX = false,
-    ResponseCurve? CustomCurve = null)
+    ResponseCurve? CustomCurve = null,
+    CustomShape? CustomBoundary = null)
 {
     public (double x, double y) Apply(double x, double y)
     {
@@ -110,6 +111,17 @@ public record Tuning(
         // =====================================
         // OUTER SHAPE
         // =====================================
+
+        if (OuterShape == "Custom")
+        {
+            double length = Math.Sqrt(x*x+y*y);
+            if(length == 0) return (0,0);
+            double radius = (CustomBoundary ?? CustomShape.Circle).Radius(Math.Atan2(x,-y));
+            double magnitude = Math.Min(length / Math.Max(.001,1-Outer),1);
+            double target = CustomCurve != null ? CustomCurve.Evaluate(magnitude) : Math.Pow(magnitude,Curve);
+            double scale = target * radius / length;
+            return (Math.Clamp(x*scale,-1,1),Math.Clamp(y*scale,-1,1));
+        }
 
         switch (OuterShape)
         {
