@@ -162,8 +162,20 @@ public class MainWindow : Window
         window.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape){window.Close();e.Handled=true;}};
         window.ShowDialog();
     }
-    void OpenSettings() { var panel=new StackPanel { Margin=new Thickness(24) }; panel.Children.Add(Text("SETTINGS",24,TextColor,true)); panel.Children.Add(Text("General and Appearance settings are planned for Alpha 4 and 5.")); ShowAux("BANGPad - Settings",panel); }
-    void OpenAbout() { var panel=new StackPanel { Margin=new Thickness(24) }; panel.Children.Add(new Image { Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png")), Height=100 }); panel.Children.Add(Text("BANGPad — 0.3.0 Alpha 3",22,AccentColor,true)); panel.Children.Add(Text("Precision without compromise.")); panel.Children.Add(new TextBlock { Text="Controller customization, directional deadzones, calibration, response curves and virtual output. Developed by Doshino. Powered by HIDMaestro and HidHide.", TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,16,0,16) }); panel.Children.Add(MakeButton("Community / Discord",OpenCommunity)); panel.Children.Add(MakeButton("GitHub",()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad") { UseShellExecute=true }))); ShowAux("About BANGPad",panel,560,420); }
+    AppSettings settings=AppSettings.Load();
+    System.Windows.Forms.NotifyIcon? tray;
+    bool exitRequested;
+    readonly Line aimLine=new(){X1=200,Y1=200,Stroke=AccentColor,StrokeThickness=1.5,IsHitTestVisible=false};
+    readonly Polyline trail=new(){Stroke=AccentColor,StrokeThickness=1,Opacity=.55,IsHitTestVisible=false};
+    int trailStick=-1;
+    void OpenSettings()=>ShowAux("BANGPad - Settings",new SettingsPage(settings,ApplySettings),820,540);
+    async Task ApplySettings(AppSettings next){if(next.StartWithWindows!=settings.StartWithWindows)await AppSettings.Startup(next.StartWithWindows);next.Save();settings=next;Topmost=settings.AlwaysOnTop;if(!settings.AutoReconnect)reconnectWanted=false;if(!settings.RememberController)rememberedPath=null;}
+    void RestoreTray(){Show();WindowState=WindowState.Normal;Activate();if(tray!=null)tray.Visible=false;}
+    void HideTray(){if(tray==null)return;tray.Visible=true;Hide();if(settings.Notifications)tray.ShowBalloonTip(1500,"BANGPad","Running in the background",System.Windows.Forms.ToolTipIcon.Info);}
+    void InitTray(){tray=new System.Windows.Forms.NotifyIcon{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??System.Drawing.SystemIcons.Application,Text="BANGPad"};var menu=new System.Windows.Forms.ContextMenuStrip();menu.Items.Add("Open BANGPad",null,(_,_)=>Dispatcher.Invoke(RestoreTray));menu.Items.Add("Exit",null,(_,_)=>Dispatcher.Invoke(()=>{exitRequested=true;Close();}));tray.ContextMenuStrip=menu;tray.DoubleClick+=(_,_)=>Dispatcher.Invoke(RestoreTray);}
+    void SaveBounds(){if(!settings.RememberWindow)return;var b=RestoreBounds;if(b.IsEmpty||!double.IsFinite(b.X)||!double.IsFinite(b.Y)||b.Width<MinWidth||b.Height<MinHeight)return;try{settings=settings with{X=b.X,Y=b.Y,Width=b.Width,Height=b.Height};settings.Save();}catch{}}
+    async Task CheckRelease(){try{using var http=new System.Net.Http.HttpClient{Timeout=TimeSpan.FromSeconds(8)};http.DefaultRequestHeaders.UserAgent.ParseAdd("BANGPad/0.3.0");using var doc=JsonDocument.Parse(await http.GetStringAsync("https://api.github.com/repos/Doshino/BANGPad/releases/latest"));var tag=doc.RootElement.GetProperty("tag_name").GetString()??"";if(Version.TryParse(tag.TrimStart('v').Split('-')[0],out var v)&&v>new Version(0,3,0)&&!closingApp&&settings.CheckUpdates)MessageBox.Show("New release available: "+tag+"\nhttps://github.com/Doshino/BANGPad/releases","BANGPad");}catch{}}
+    void OpenAbout() { var panel=new StackPanel { Margin=new Thickness(24) }; panel.Children.Add(new Image { Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png")), Height=100 }); panel.Children.Add(Text("BANGPad — 0.3.0 Alpha 4",22,AccentColor,true)); panel.Children.Add(Text("Precision without compromise.")); panel.Children.Add(new TextBlock { Text="Controller customization, directional deadzones, calibration, response curves and virtual output. Developed by Doshino. Powered by HIDMaestro and HidHide.", TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,16,0,16) }); panel.Children.Add(MakeButton("Community / Discord",OpenCommunity)); panel.Children.Add(MakeButton("GitHub",()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad") { UseShellExecute=true }))); ShowAux("About BANGPad",panel,560,420); }
     void CloseTuning() { CloseCurve(); var close=leaveTuning; leaveTuning=null; close?.Invoke(); }
     Action? leaveTuning;
     void OpenCleanup() { CloseTuning(); if(!bridge.PhysicalConnected) { tuningHost.Content=stickScroll; MessageBox.Show("Connect a controller first."); return; } var panel=new CalibrationWindow(bridge); leaveTuning=panel.Dispose; tuningHost.Content=Scroll(panel); }
@@ -310,7 +322,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.3.0 Alpha 3";
+        Title = "BANGPad - 0.3.0 Alpha 4";
         UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
@@ -337,17 +349,22 @@ public class MainWindow : Window
         CreateInterface();
 
         Load();
+        Topmost=settings.AlwaysOnTop;
+        if(settings.RememberWindow && settings.Width is double w && settings.Height is double h && settings.X is double x && settings.Y is double y && double.IsFinite(w)&&double.IsFinite(h)&&double.IsFinite(x)&&double.IsFinite(y)&&w>=MinWidth&&h>=MinHeight&&x<SystemParameters.VirtualScreenLeft+SystemParameters.VirtualScreenWidth-80&&y<SystemParameters.VirtualScreenTop+SystemParameters.VirtualScreenHeight-80&&x+w>SystemParameters.VirtualScreenLeft+80&&y+h>SystemParameters.VirtualScreenTop+80){WindowStartupLocation=WindowStartupLocation.Manual;Width=w;Height=h;Left=x;Top=y;}
+        InitTray();StateChanged+=(_,_)=>{if(WindowState==WindowState.Minimized&&settings.MinimizeToTray)HideTray();};
 
         timer.Tick += (_, _) => Draw();
 
         timer.Start();
 
-        Loaded += (_, _) => { LoadControllerPreference(); reconnectTimer.Tick += (_, _) => { if (!closingApp && reconnectWanted && !powerBusy && !starting && !stopping && cancel == null) Connect(rememberedPath, true); }; reconnectTimer.Start(); Connect(null, true); };
+        Loaded += (_, _) => { if(settings.RememberController)LoadControllerPreference(); reconnectTimer.Tick += (_, _) => { if (!closingApp && settings.AutoReconnect && reconnectWanted && !powerBusy && !starting && !stopping && cancel == null) Connect(rememberedPath, true); }; reconnectTimer.Start(); if(settings.AutoConnect)Connect(null,true); if(settings.StartMinimized){WindowState=WindowState.Minimized;} if(settings.CheckUpdates)_=CheckRelease(); };
 
         Closing += (_, e) =>
         {
+            if(settings.CloseToTray&&!exitRequested){e.Cancel=true;SaveBounds();HideTray();return;}
             CloseCurve();
-            if (!ConfirmProfileChanges()) { e.Cancel = true; return; }
+            if (!ConfirmProfileChanges()) { e.Cancel = true; exitRequested=false; return; }
+            SaveBounds();tray?.Dispose();
             closingApp = true; reconnectWanted = false; reconnectTimer.Stop();
             LeavePage();
             timer.Stop();
@@ -739,7 +756,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "0.3.0 ALPHA 3",
+            "0.3.0 ALPHA 4",
             11,
             MutedColor
         );
@@ -860,6 +877,8 @@ public class MainWindow : Window
         visualPanel.Children.Add(stickButtons);
 
         plot.Children.Add(geometryLayer);
+        plot.Children.Add(trail);
+        plot.Children.Add(aimLine);
         plot.Children.Add(rawDot);
         plot.Children.Add(outputDot);
 
@@ -1868,7 +1887,7 @@ public class MainWindow : Window
         {
             var devices = await Task.Run(() => { HidHideManager.Authorize(); return Devices.Find(); });
             if(closingApp) return;
-            if(devices.Length==0) { status.Text="No supported physical controller detected."; status.Foreground=MutedColor; if(automatic) reconnectWanted=true; return; }
+            if(devices.Length==0) { status.Text="No supported physical controller detected."; status.Foreground=MutedColor; if(automatic && settings.AutoReconnect) reconnectWanted=true; return; }
             string? devicePath = Array.Find(devices,p=>string.Equals(p,preferred??rememberedPath,StringComparison.OrdinalIgnoreCase));
             if(devicePath==null && preferred!=null) { status.Text="Selected controller unavailable."; return; }
             if(devicePath==null) devicePath=devices.Length==1?devices[0]:automatic?null:SelectController(devices);
@@ -1878,7 +1897,7 @@ public class MainWindow : Window
             physicalModel=adapter.Model; physicalConnection=adapter.Connection;
             cancel=new CancellationTokenSource(); connected=true; attempted=true;
             readyTimer=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(100) };
-            readyTimer.Tick+=(_,_)=> { if(bridge.PhysicalConnected && !stopping && !closingApp) { wasReady=true; RememberController(devicePath); starting=false; powerButton.Content="⏻ Stop"; powerButton.IsEnabled=!powerBusy; readyTimer.Stop(); } };
+            readyTimer.Tick+=(_,_)=> { if(bridge.PhysicalConnected && !stopping && !closingApp) { wasReady=true; if(settings.RememberController)RememberController(devicePath); if(settings.AutoVirtual&&!bridge.VirtualRequested&&!bridge.VirtualConnected)virtualOutput?.ToggleOutput(); starting=false; powerButton.Content="⏻ Stop"; powerButton.IsEnabled=!powerBusy; readyTimer.Stop(); } };
             readyTimer.Start();
             var token=cancel.Token;
             await Task.Run(()=>bridge.ReadPhysical(devicePath,token));
@@ -1889,7 +1908,7 @@ public class MainWindow : Window
         finally
         {
             readyTimer?.Stop();
-            if(attempted && !stopping && !closingApp && (wasReady || automatic)) reconnectWanted=true;
+            if(settings.AutoReconnect && attempted && !stopping && !closingApp && (wasReady || automatic)) reconnectWanted=true;
             connected=false; activeDevicePath=null; virtualOutput?.Stop();
             await Task.Delay(750);
             cancel?.Dispose(); cancel=null; starting=stopping=false;
@@ -2268,6 +2287,13 @@ public class MainWindow : Window
                 ? (x: s.OX, y: s.OY)
                 : (x: s.ORX, y: s.ORY);
 
+        rawDot.Visibility=settings.RawInput?Visibility.Visible:Visibility.Collapsed;
+        rawValues.Visibility=settings.RawInput?Visibility.Visible:Visibility.Collapsed;
+        aimLine.Visibility=settings.AimLine?Visibility.Visible:Visibility.Collapsed;
+        aimLine.X2=c+output.x*r;aimLine.Y2=c+output.y*r;
+        if(!settings.Trail||!bridge.PhysicalConnected||trailStick!=selectedStick)trail.Points.Clear();
+        trailStick=selectedStick;
+        if(settings.Trail&&bridge.PhysicalConnected){trail.Points.Add(new Point(c+output.x*r,c+output.y*r));if(trail.Points.Count>24)trail.Points.RemoveAt(0);}
         // RAW DOT
 
         Canvas.SetLeft(
