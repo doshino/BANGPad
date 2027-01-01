@@ -63,6 +63,25 @@ public static class ControllerSelfTests
             xbox.WritePayload(r,p,new ControllerState(0,0,0,0));
             Check(BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(14))==(1 | (2<<10)));
         });
+        var ds3 = new DualShock3Adapter();
+        Test("DS3 SDF axes and report validation",()=>{
+            var r=new byte[39]; r[0]=1; r[1]=0; r[2]=255; r[3]=128; r[4]=128;
+            Check(ds3.IsValidReport(r,39) && !ds3.IsValidReport(r,38));
+            var v=ds3.DecodeReport(r); Near(v.X,-1); Near(v.Y,1); Near(v.RX,0); Near(v.RY,0);
+            r[0]=2; Check(!ds3.IsValidReport(r,39));
+        });
+        Test("DS3 SDF buttons, hat and triggers",()=>{
+            var r=new byte[39]; var p=new byte[18]; r[0]=1; r[5]=0x41; r[6]=0x40; r[8]=76; r[9]=255;
+            ds3.WritePayload(r,p,new ControllerState(-1,1,0,0));
+            Check(BinaryPrimitives.ReadUInt16LittleEndian(p)==0);
+            Check(BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(2))==65535);
+            Check(BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(10))==76*257);
+            Check(BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(12))==65535);
+            Check(BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(14))==(1|16|(2<<10)));
+            r[5]=8; r[6]=0; r[8]=r[9]=0;
+            ds3.WritePayload(r,p,new ControllerState(0,0,0,0));
+            Check(BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(14))==0);
+        });
         lines.Add($"Result: {lines.Count-failed}/{lines.Count} passed");
         lines.Add("Synthetic reports only; no physical HID, HidHide or virtual driver validation.");
         File.WriteAllLines("self-test.log",lines);
