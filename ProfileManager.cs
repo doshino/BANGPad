@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace StickLab;
 public sealed class ProfileManager
 {
-    public sealed record Store(Guid Active, List<GameProfile> Profiles);
+    public sealed record Store(Guid Active, List<GameProfile> Profiles, List<Guid>? Favorites = null);
     readonly string folder = AppStorage.Folder;
     string FilePath => Path.Combine(folder, "profiles.json");
     static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
@@ -53,6 +53,8 @@ public sealed class ProfileManager
         File.WriteAllText(temp, JsonSerializer.Serialize(s, Options));
         File.Move(temp, FilePath, true); Data = s;
     }
+    public bool IsFavorite(Guid id) => Data.Favorites?.Contains(id)==true;
+    public void ToggleFavorite(Guid id) { var list=(Data.Favorites??new List<Guid>()).ToList(); if(!list.Remove(id))list.Add(id); Commit(Data with {Favorites=list}); }
     public void Activate(Guid id) => Commit(Data with { Active = id });
     public void Save(StickPair pair) => Replace(Active with { Left=pair.Left, Right=pair.Right });
     void Replace(GameProfile p) => Commit(Data with { Profiles=Data.Profiles.Select(x=>x.Id==p.Id?p:x).ToList() });
@@ -61,7 +63,7 @@ public sealed class ProfileManager
     public void Delete(GameProfile p)
     {
         if(p.Id==Data.Active) throw new InvalidOperationException("Activate another profile first.");
-        Commit(Data with {Profiles=Data.Profiles.Where(x=>x.Id!=p.Id).ToList()});
+        Commit(Data with {Profiles=Data.Profiles.Where(x=>x.Id!=p.Id).ToList(), Favorites=Data.Favorites?.Where(x=>x!=p.Id).ToList()});
     }
     public void Import(string path)
     {

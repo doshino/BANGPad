@@ -163,7 +163,7 @@ public class MainWindow : Window
         window.ShowDialog();
     }
     void OpenSettings() { var panel=new StackPanel { Margin=new Thickness(24) }; panel.Children.Add(Text("SETTINGS",24,TextColor,true)); panel.Children.Add(Text("General and Appearance settings are planned for Alpha 4 and 5.")); ShowAux("BANGPad - Settings",panel); }
-    void OpenAbout() { var panel=new StackPanel { Margin=new Thickness(24) }; panel.Children.Add(new Image { Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png")), Height=100 }); panel.Children.Add(Text("BANGPad — 0.3.0 Alpha 1.1 HF2",22,AccentColor,true)); panel.Children.Add(Text("Precision without compromise.")); panel.Children.Add(new TextBlock { Text="Controller customization, directional deadzones, calibration, response curves and virtual output. Developed by Doshino. Powered by HIDMaestro and HidHide.", TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,16,0,16) }); panel.Children.Add(MakeButton("Community / Discord",OpenCommunity)); panel.Children.Add(MakeButton("GitHub",()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad") { UseShellExecute=true }))); ShowAux("About BANGPad",panel,560,420); }
+    void OpenAbout() { var panel=new StackPanel { Margin=new Thickness(24) }; panel.Children.Add(new Image { Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png")), Height=100 }); panel.Children.Add(Text("BANGPad — 0.3.0 Alpha 2 HF2",22,AccentColor,true)); panel.Children.Add(Text("Precision without compromise.")); panel.Children.Add(new TextBlock { Text="Controller customization, directional deadzones, calibration, response curves and virtual output. Developed by Doshino. Powered by HIDMaestro and HidHide.", TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,16,0,16) }); panel.Children.Add(MakeButton("Community / Discord",OpenCommunity)); panel.Children.Add(MakeButton("GitHub",()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad") { UseShellExecute=true }))); ShowAux("About BANGPad",panel,560,420); }
     void CloseTuning() { CloseCurve(); var close=leaveTuning; leaveTuning=null; close?.Invoke(); }
     Action? leaveTuning;
     void OpenCleanup() { CloseTuning(); if(!bridge.PhysicalConnected) { tuningHost.Content=stickScroll; MessageBox.Show("Connect a controller first."); return; } var panel=new CalibrationWindow(bridge); leaveTuning=panel.Dispose; tuningHost.Content=Scroll(panel); }
@@ -177,6 +177,49 @@ public class MainWindow : Window
     void OpenCommunity() { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://discord.gg/My2Dyr3SbV") { UseShellExecute = true }); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
 
     ProfileManager? profiles;
+    Button? quickProfiles;
+    Popup? profilePopup;
+    bool refreshingProfiles;
+    readonly List<StickPair> undoHistory=new(), redoHistory=new();
+    StickPair? historyPair;
+    bool historyBusy;
+    Button? undoButton, redoButton;
+    void TrackHistory() {
+        var now=bridge.Tunings;
+        if(!historyBusy && historyPair!=null && historyPair!=now) { undoHistory.Add(historyPair); if(undoHistory.Count>100) undoHistory.RemoveAt(0); redoHistory.Clear(); }
+        historyPair=now;
+        if(undoButton!=null) undoButton.IsEnabled=undoHistory.Count>0;
+        if(redoButton!=null) redoButton.IsEnabled=redoHistory.Count>0;
+    }
+    void HistoryStep(bool redo) {
+        CloseTuning(); var from=redo?redoHistory:undoHistory; var to=redo?undoHistory:redoHistory;
+        if(from.Count==0)return; historyBusy=true;
+        try { to.Add(bridge.Tunings); var next=from[^1]; from.RemoveAt(from.Count-1); bridge.SetTunings(next); Load(); RefreshProfileStatus(); }
+        finally { historyBusy=false; }
+    }
+    void RefreshQuickProfiles() {
+        if(profiles==null || quickProfiles==null)return;
+        var label=profiles.Active.Name;
+        quickProfiles.Content=(label.Length>19?label.Substring(0,18)+"…":label)+"  ▾";
+        quickProfiles.ToolTip=label;
+    }
+    void OpenQuickProfiles() {
+        if(profiles==null || quickProfiles==null)return;
+        if(profilePopup?.IsOpen==true){profilePopup.IsOpen=false;return;}
+        var list=new StackPanel();
+        list.Children.Add(new TextBlock{Text="SWITCH PROFILE",Foreground=MutedColor,FontSize=11,Margin=new Thickness(14,8,8,8)});
+        foreach(var p in System.Linq.Enumerable.ThenBy(System.Linq.Enumerable.OrderByDescending(profiles.Data.Profiles,p=>profiles.IsFavorite(p.Id)),p=>p.Name)) {
+            var row=FlatMenuButton((p.Id==profiles.Active.Id?"✓  ":"    ")+(profiles.IsFavorite(p.Id)?"★  ":"")+p.Name,()=>{if(profilePopup!=null)profilePopup.IsOpen=false;try{if(p.Id!=profiles.Active.Id)ActivateProfile(p.Id);}catch(Exception ex){MessageBox.Show(ex.Message);}finally{RefreshQuickProfiles();}});
+            row.FontSize=14; row.ToolTip=p.Name;
+            row.Content=new TextBlock{Text=(string)row.Content,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=220};
+            list.Children.Add(row);
+        }
+        list.Children.Add(new Border{Height=1,Background=BorderColor,Margin=new Thickness(10,5,10,5)});
+        list.Children.Add(FlatMenuButton("Manage profiles  →",()=>{if(profilePopup!=null)profilePopup.IsOpen=false;LoadProfile();}));
+        profilePopup=new Popup{PlacementTarget=quickProfiles,Placement=PlacementMode.Bottom,VerticalOffset=7,AllowsTransparency=true,PopupAnimation=PopupAnimation.Fade,StaysOpen=false,Child=new Border{Width=280,Padding=new Thickness(8),CornerRadius=new CornerRadius(12),Background=RGB("#F51A1718"),BorderBrush=RGB("#503033"),BorderThickness=new Thickness(1),Child=new ScrollViewer{Content=list,MaxHeight=420,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}}};
+        profilePopup.IsOpen=true;
+    }
+
     readonly TextBlock profileStatus = new();
     readonly TextBlock curveStatus = new();
     VirtualOutput? virtualOutput;
@@ -267,7 +310,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.3.0 Alpha 1.1 HF2";
+        Title = "BANGPad - 0.3.0 Alpha 2 HF2";
         UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
@@ -634,7 +677,31 @@ public class MainWindow : Window
         var nav = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
         DockPanel.SetDock(nav, Dock.Left); header.Children.Add(nav);
         nav.Children.Add(MakeButton("☰", () => SetMenu(!menuOpen)));
+        var homeButton = FlatMenuButton("Home", () =>
+        {
+            if (profilePopup != null) profilePopup.IsOpen = false;
+            if (menuOpen) SetMenu(false);
+            if (!ReferenceEquals(pageHost.Content, dashboard)) ShowDashboard();
+        }, true);
+        homeButton.Content = new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse("M 2,9 L 10,2 L 18,9 M 4,8 L 4,18 L 8,18 L 8,12 L 12,12 L 12,18 L 16,18 L 16,8"),
+            Stroke = TextColor, StrokeThickness = 1.7,
+            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+            StrokeLineJoin = PenLineJoin.Round, Width = 20, Height = 20, Stretch = Stretch.Uniform,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+        };
+        homeButton.ToolTip = "Home / Dashboard";
+        homeButton.Margin = new Thickness(2,0,6,0);
+        System.Windows.Automation.AutomationProperties.SetName(homeButton, "Home / Dashboard");
+        nav.Children.Add(homeButton);
         powerButton = MakeButton("⏻ Start", TogglePower); nav.Children.Add(powerButton);
+        quickProfiles=FlatMenuButton("Profile  ▾",OpenQuickProfiles);
+        quickProfiles.FontSize=14; quickProfiles.FontWeight=FontWeights.SemiBold;
+        quickProfiles.Width=172; quickProfiles.Padding=new Thickness(10,9,10,9);
+        actions.Children.Add(quickProfiles);
+        undoButton=MakeButton("↶",()=>HistoryStep(false)); undoButton.ToolTip="Undo"; actions.Children.Add(undoButton);
+        redoButton=MakeButton("↷",()=>HistoryStep(true)); redoButton.ToolTip="Redo"; actions.Children.Add(redoButton);
         actions.Children.Add(MakeButton("Save Profile", () => { CloseCurve(); SaveProfile(); }));
         var virtualButton = MakeButton(
             "Virtual Output: OFF",
@@ -671,7 +738,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "0.3.0 ALPHA 1.1 HF2",
+            "0.3.0 ALPHA 2 HF2",
             11,
             MutedColor
         );
@@ -1710,6 +1777,7 @@ public class MainWindow : Window
 
     void RefreshProfileStatus()
     {
+        TrackHistory(); RefreshQuickProfiles();
         profileStatus.Text = profiles == null ? "Profiles unavailable" :
             "Profile: " + profiles.Active.Name + (profiles.Active.Pair != bridge.Tunings ? " * (unsaved)" : "");
     }
@@ -1732,16 +1800,18 @@ public class MainWindow : Window
 
     bool ActivateProfile(Guid id)
     {
+        CloseTuning();
         if (profiles == null || !ConfirmProfileChanges()) return false;
         profiles.Activate(id);
         bridge.SetTunings(profiles.Active.Pair);
+        undoHistory.Clear(); redoHistory.Clear(); historyPair=bridge.Tunings;
         Load(); RefreshProfileStatus(); return true;
     }
 
     void LoadProfile()
     {
         if (profiles == null) { MessageBox.Show("Profiles unavailable."); return; }
-        ShowPage(new ProfileWindow(profiles, () => bridge.Tunings, ActivateProfile, SaveProfile));
+        ShowPage(new ProfileWindow(profiles, () => bridge.Tunings, ActivateProfile, SaveProfile, RefreshProfileStatus));
         RefreshProfileStatus();
     }
 
