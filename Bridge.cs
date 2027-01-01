@@ -229,7 +229,6 @@ public sealed class Bridge
 
                 // Virtual controller lifecycle
 
-                if (adapter is XInputAdapter) VirtualRequested = false;
                 if (VirtualRequested &&
                     virtualPad == null)
                 {

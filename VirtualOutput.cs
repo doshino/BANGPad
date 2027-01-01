@@ -47,7 +47,6 @@ public sealed class VirtualOutput : IDisposable
     {
         if (bridge.VirtualRequested || bridge.VirtualConnected) { Stop(); return; }
         if (!bridge.PhysicalConnected || physicalPath == null) return;
-        if (ControllerRegistry.Find(physicalPath) is XInputAdapter) return;
         lastError = "";
         bridge.SetVirtualOutput(true);
     }
@@ -59,9 +58,8 @@ public sealed class VirtualOutput : IDisposable
             catch (Exception ex) { Stop(); Report(ex); }
         }
         if (hidden && (!bridge.VirtualConnected || !bridge.VirtualRequested)) Stop();
-        bool diagnostic = physicalPath != null && ControllerRegistry.Find(physicalPath) is XInputAdapter;
-        button.IsEnabled = bridge.PhysicalConnected && !diagnostic;
-        button.Content = diagnostic ? "Virtual Output: Experimental" : bridge.VirtualConnected && hidden ? "Virtual Output: ON" :
+        button.IsEnabled = bridge.PhysicalConnected;
+        button.Content = bridge.VirtualConnected && hidden ? "Virtual Output: ON" :
             bridge.VirtualRequested ? "Virtual Output: Starting..." : "Virtual Output: OFF";
         button.Background = new SolidColorBrush(bridge.VirtualConnected && hidden ?
             Color.FromRgb(25,71,53) : Color.FromRgb(32,32,32));

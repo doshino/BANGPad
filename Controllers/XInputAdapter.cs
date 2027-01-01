@@ -23,8 +23,29 @@ public sealed class XInputAdapter : IControllerAdapter
         -Axis(BinaryPrimitives.ReadInt16LittleEndian(r.AsSpan(6))),
         Axis(BinaryPrimitives.ReadInt16LittleEndian(r.AsSpan(8))),
         -Axis(BinaryPrimitives.ReadInt16LittleEndian(r.AsSpan(10))));
-    public void WritePayload(byte[] report, byte[] payload, ControllerState output) =>
-        throw new NotSupportedException("XInput virtual output is not enabled in this diagnostic build.");
+    // HIDMaestro xbox-360-wired descriptor: X,Y,Rx,Ry,Z,Vx,Vy,
+    // ten buttons, four-bit hat, two padding bits and two padding bytes.
+    static ushort UnsignedAxis(double v) => (ushort)Math.Clamp(
+        Math.Round(32768 + Math.Clamp(v, -1, 1) * (v < 0 ? 32768 : 32767)), 0, 65535);
+    public void WritePayload(byte[] report, byte[] payload, ControllerState output)
+    {
+        Array.Clear(payload);
+        var b = payload.AsSpan();
+        BinaryPrimitives.WriteUInt16LittleEndian(b, UnsignedAxis(output.X));
+        BinaryPrimitives.WriteUInt16LittleEndian(b[2..], UnsignedAxis(output.Y));
+        BinaryPrimitives.WriteUInt16LittleEndian(b[4..], UnsignedAxis(output.RX));
+        BinaryPrimitives.WriteUInt16LittleEndian(b[6..], UnsignedAxis(output.RY));
+        int lt = report[2], rt = report[3];
+        BinaryPrimitives.WriteUInt16LittleEndian(b[8..], UnsignedAxis((rt-lt)/255.0));
+        BinaryPrimitives.WriteUInt16LittleEndian(b[10..], (ushort)(lt*257));
+        BinaryPrimitives.WriteUInt16LittleEndian(b[12..], (ushort)(rt*257));
+        ushort keys = BinaryPrimitives.ReadUInt16LittleEndian(report);
+        int buttons = ((keys >> 12) & 15) | ((keys & 0x0300) >> 4)
+            | ((keys & 0x0020) << 1) | ((keys & 0x0010) << 3)
+            | ((keys & 0x0040) << 2) | ((keys & 0x0080) << 2);
+        int hat = (keys & 15) switch { 1=>1, 9=>2, 8=>3, 10=>4, 2=>5, 6=>6, 4=>7, 5=>8, _=>0 };
+        BinaryPrimitives.WriteUInt16LittleEndian(b[14..], (ushort)(buttons | (hat << 10)));
+    }
 }
 
 public sealed class XInputReader : IControllerInput
@@ -33,6 +54,11 @@ public sealed class XInputReader : IControllerInput
     struct State { public uint Packet; public ushort Buttons; public byte LT, RT; public short LX, LY, RX, RY; }
     [DllImport("xinput1_4.dll", ExactSpelling = true)]
     static extern uint XInputGetState(uint index, out State state);
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode, EntryPoint = "CM_Locate_DevNodeW")]
+    static extern uint Locate(out uint node, string id, uint flags);
+    [DllImport("cfgmgr32.dll", EntryPoint = "CM_Get_DevNode_Status")]
+    static extern uint NodeStatus(out uint status, out uint problem, uint node, uint flags);
+    readonly string physicalId;
     readonly uint slot;
     readonly PeriodicTimer timer = new(TimeSpan.FromMilliseconds(4));
     public int ReportLength => 12;
@@ -40,7 +66,8 @@ public sealed class XInputReader : IControllerInput
     {
         try {
             var physical = HidHideManager.PhysicalDevices();
-            if (!physical.ContainsKey(path)) throw new IOException("Physical device not verified.");
+            if (!physical.TryGetValue(path, out var id)) throw new IOException("Physical device not verified.");
+            physicalId = id;
             int candidates = 0;
             foreach (var key in physical.Keys)
                 if (key.Contains("&ig_", StringComparison.OrdinalIgnoreCase)) candidates++;
@@ -54,6 +81,9 @@ public sealed class XInputReader : IControllerInput
     {
         if (!await timer.WaitForNextTickAsync(ct).ConfigureAwait(false)) return 0;
         ct.ThrowIfCancellationRequested();
+        if (Locate(out uint node, physicalId, 0) != 0 ||
+            NodeStatus(out uint status, out _, node, 0) != 0 || (status & 8) == 0)
+            throw new IOException("Physical XInput device removed or stopped.");
         if (XInputGetState(slot, out var s) != 0) throw new IOException("XInput controller disconnected.");
         Encode(buffer, s);
         return 12;
