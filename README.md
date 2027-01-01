@@ -7,17 +7,13 @@ Formerly known as StickLab X.
 Advanced controller deadzone customization and low-latency
 virtual controller software for Windows.
 
-![Version](https://img.shields.io/badge/version-0.2.0--beta-red)
+![Version](https://img.shields.io/badge/version-0.3.0--beta-red)
 ![Platform](https://img.shields.io/badge/platform-Windows-blue)
 ![Language](https://img.shields.io/badge/language-C%23-512BD4)
 ![Framework](https://img.shields.io/badge/.NET-10-512BD4)
 ![Status](https://img.shields.io/badge/status-Active%20Development-green)
 
-<<<<<<< HEAD
-[Download BANGPad 0.2.0 Beta](https://github.com/Doshino/BANGPad/releases/tag/v0.2.0-beta)
-=======
-[Download BANGPad 0.2.0 Beta](https://github.com/Doshino/BANGPad/releases/tag/v0.2.0-beta) · [Join the Discord community](https://discord.gg/My2Dyr3SbV)
->>>>>>> main
+[Download BANGPad 0.3.0 Beta](https://github.com/Doshino/BANGPad/releases/tag/v0.3.0-beta) · [Join the Discord community](https://discord.gg/My2Dyr3SbV)
 
 ## Overview
 
@@ -35,6 +31,19 @@ using HIDMaestro.
 
 A modular controller adapter architecture separates device-specific
 report handling from calibration and deadzone processing.
+
+## What's new in 0.3.0
+
+- Integrated dashboard, collapsible navigation and unified Start/Stop controls.
+- Shape Studio: custom outer boundaries with eight directional radii, draggable handles, symmetric editing and five presets.
+- Redesigned profiles with search, favorites, presets, quick switching and undo/redo.
+- Controller management with automatic connection, reconnection and remembered device preferences.
+- Application settings for startup, tray behavior, visualization and update checks.
+- Eight built-in color themes, custom HEX/RGB accent picker, Dark/Light modes and interface scaling.
+- Dynamic logo recoloring that retains the original texture and transparency.
+- Redesigned analytics, settings and numeric controls.
+
+See [CHANGELOG.md](CHANGELOG.md) for details.
 
 ## Features
 
@@ -62,6 +71,7 @@ report handling from calibration and deadzone processing.
 - Default
 - Circular
 - Square
+- Custom (Circle, Square, Octagon, Diamond, Cross presets and editable radii)
 
 ### Real-Time Visualization
 
@@ -95,6 +105,8 @@ report handling from calibration and deadzone processing.
 
 ### Advanced Profile Management
 
+- Search, favorites, factory presets, quick profile selector and session undo/redo.
+
 - Create, rename, duplicate, and delete named profiles.
 - Independent left and right stick tuning in each profile.
 - Import and export individual profiles as JSON.
@@ -108,7 +120,7 @@ report handling from calibration and deadzone processing.
 ### Virtual Controller
 
 - HIDMaestro integration.
-- DualShock 4 virtual controller output.
+- Adapter-specific virtual controller output, including DualShock 4 and Xbox 360-compatible profiles.
 - Automatic HidHide configuration.
 - Physical controller hiding.
 - Automatic visibility restoration on normal shutdown.
@@ -141,25 +153,51 @@ report handling from calibration and deadzone processing.
 
 ## Screenshots
 
-### Main interface
+Captured on 0.3.0 Alpha 6 HF1, the final development build preceding the beta.
 
-![BANGPad Interface](docs/images/interface.png)
+### Dashboard — Crimson Dark
 
-### Analog stick calibration (Beta 0.1.0)
+![Dashboard — Crimson Dark](docs/images/dashboard.png)
 
-![BANGPad Calibration](docs/images/calibration.png)
+### Dashboard — Light mode
 
-### Custom response curve editor
+![Dashboard — Light mode](docs/images/dashboard-light.png)
 
-![Response Curve Editor](docs/images/response-curve.png)
+### Shape Studio
+
+![Shape Studio](docs/images/custom-shape.png)
+
+### Response curve
+
+![Response curve](docs/images/response-curve.png)
+
+### Calibration
+
+![Calibration](docs/images/calibration.png)
+
+### Profiles & Presets
+
+![Profiles & Presets](docs/images/profiles.png)
+
+### Controller management
+
+![Controller management](docs/images/controllers.png)
+
+### General settings
+
+![General settings](docs/images/settings.png)
+
+### Appearance settings
+
+![Appearance settings](docs/images/appearance.png)
 
 ### Performance analytics
 
-![Performance Analytics](docs/images/performance.png)
+![Performance analytics](docs/images/performance.png)
 
 ## Performance
 
-The Beta analytics screenshot shows physical input only (virtual output off): approximately 250 Hz, 33,412 reports, zero invalid reports and zero submission errors. The sampled-window mean internal time was 2.97 µs, with an observed peak of 1,188.50 µs. This is an illustrative session, not a controlled benchmark or end-to-end latency measurement.
+The 0.3.0 Alpha 6 HF1 analytics screenshot illustrates physical-only input (virtual output off): 250 Hz, 0.55 µs internal processing mean, 0.021 ms interval jitter, 35,819 reports and zero invalid reports or submission errors. This is a rolling snapshot, not a controlled benchmark or end-to-end latency measurement.
 
 Measured on Alpha 0.0.10 using an original DualShock 4 V2 over USB,
 before the HF1 interface refinement.
@@ -220,7 +258,7 @@ using the right stick of the tested DualShock 4 V2:
 | Calibrated radial error | 0.92% |
 | Relative error reduction | 84.27% |
 
-The historical Alpha 0.0.10 HF1 measurement was captured during a test in progress; the current Beta calibration screenshot above is not that measurement. The left stick had no
+The historical Alpha 0.0.10 HF1 measurement was captured during a test in progress; the current interface screenshot is not that measurement. The left stick had no
 rotation samples in this test. These results are specific to the tested
 controller and are not a guarantee of identical correction on other devices.
 The diagnostic samples the live input through the UI, independently of the
@@ -231,7 +269,7 @@ saved calibration samples.
 
 | Controller | Connection | Status |
 |---|---|---|
-| DualShock 4 V2 | USB / Bluetooth | Physically validated through Alpha 5 |
+| DualShock 4 V2 | USB / Bluetooth | Physically validated in 0.2.0 development; USB also validated in 0.3.0 development |
 | Flydigi Direwolf 2 (Xbox 360 mode) | XInput / USB interface | Physically validated in Alpha 3.2; retest pending |
 | DualShock 4 V1 | USB / Bluetooth | Experimental |
 | Xbox 360 compatible | USB XInput | Experimental except tested Flydigi |
@@ -349,6 +387,10 @@ Run the executable:
 
 Accept the administrator permission request.
 
+## Portable installation
+
+Download the release ZIP, extract the entire folder, install the required HIDMaestro and HidHide drivers from their official sources, and run `BANGPad.exe` with administrator privileges. The planned self-contained win-x64 package does not require a separate .NET SDK or runtime installation. See `INSTALL.txt` in the portable package.
+
 ## Usage
 
 1. Connect a supported controller.
@@ -364,7 +406,7 @@ controller visibility.
 ### Editing response curves
 
 1. Select **LEFT STICK** or **RIGHT STICK** in the main interface.
-2. Open **Edit Response Curve** in the Response Curve section.
+2. Open the **Response Curve** tab in Precision Tuning.
 3. Choose **Exponent**, **Linear**, **Precision**, **Aggressive**, or **Custom**.
 4. Drag the three red control points vertically to customize the response.
 5. Observe the live raw input and final output magnitude readouts.
@@ -386,9 +428,9 @@ Older profiles without custom curve data retain their exponent behavior.
 
 ### Managing profiles
 
-1. Open **Manage Profiles** in the Profiles section.
-2. Enter a unique name and click **New from current** to create a profile from the current tuning settings.
-3. Select a profile and click **Activate** to apply it to both sticks.
+1. Open **Profiles** from the sidebar.
+2. Click **New profile** and enter a unique name.
+3. Select a profile and click **Activate profile** to apply it to both sticks.
 4. Adjust tuning and click **Save Profile** in the main window or **Save active** in the manager to persist changes.
 5. Use **Duplicate**, **Rename**, **Delete**, **Import JSON**, or **Export JSON** as needed.
 
@@ -453,7 +495,13 @@ BANGPad/
 ├── docs/
 │   └── images/
 │       ├── logo.png
-│       ├── interface.png
+│       ├── dashboard.png
+│       ├── dashboard-light.png
+│       ├── custom-shape.png
+│       ├── profiles.png
+│       ├── controllers.png
+│       ├── settings.png
+│       ├── appearance.png
 │       ├── calibration.png
 │       ├── response-curve.png
 │       └── performance.png
@@ -461,6 +509,12 @@ BANGPad/
 │   ├── BANGPad.png
 │   └── BANGPad.ico
 ├── AppStorage.cs
+├── AppSettings.cs
+├── AppTheme.cs
+├── SettingsPage.cs
+├── ControllerPage.cs
+├── CustomShape.cs
+├── CustomShapeEditor.cs
 ├── Controllers/
 │   ├── ControllerState.cs
 │   ├── ControllerRegistry.cs
@@ -503,6 +557,7 @@ BANGPad/
 - [x] Xbox 360-compatible XInput and virtual output
 - [x] Experimental DualSense / Edge and generic HID adapters
 - [x] Simulated controller report tests
+- [x] Integrated UI, custom shapes, profiles, controller management, settings and themes
 - [ ] Broader physical validation and native Xbox detection
 - [ ] End-to-end latency validation
 - [ ] Force feedback forwarding
@@ -528,8 +583,11 @@ BANGPad/
 | Beta 0.1.0 | BANGPad rebranding, red and black theme, application icon, and settings migration |
 
 | Beta 0.2.0 | Bluetooth, XInput, experimental PS5 and generic HID support |
+| Beta 0.3.0 | Integrated UI, Shape Studio, advanced profiles, controller management, settings and themes |
 
 ## Development Status
+
+The 0.3.0 development build Alpha 6 passed 35/35 local functional checks; HF1 passed 12/12 additional checks with zero build warnings or errors. Final portable beta validation is pending. No new controlled timing benchmark was recorded.
 
 BANGPad 0.2.0 Beta is based on Alpha 5, which passed 15/15 functional checks and 15/15 simulated report tests. Flydigi Direwolf 2 passed 24/24 functional checks in Alpha 3.2. Other new devices remain experimental. No new controlled latency benchmark or clean-machine test has been recorded.
 
@@ -591,6 +649,3 @@ Developed by [Doshino](https://github.com/Doshino).
 
 Join the [BANGPad Discord server](https://discord.gg/My2Dyr3SbV) to share feedback, report controller compatibility issues, and discuss presets. When reporting an issue, include the BANGPad version, controller model, connection type, and reproduction steps.
 
-## Upcoming: 0.3.0
-
-Planned interface improvements include integrated navigation, a collapsible sidebar, unified Start/Stop controls, redesigned profiles, controller selection and application settings. These features are planned and are not included in the current 0.2.0 Beta.
