@@ -193,6 +193,10 @@ public sealed class Bridge
             byte[] payload = new byte[adapter.PayloadLength];
             byte[] converted = new byte[63];
             byte[] convertedXbox = new byte[18];
+            byte[] convertedDS3 = new byte[48];
+            byte[] convertedModernXbox = new byte[17];
+            byte[] convertedStadia = new byte[9];
+            byte[] convertedF310 = new byte[7];
             string activeProfile = profile;
 
             long previous = 0;
@@ -324,7 +328,10 @@ public sealed class Bridge
                         long submitStart = Stopwatch.GetTimestamp();
                         if (activeProfile == profile) virtualPad.Submit(payload);
                         else {
-                            var target = activeProfile == "xbox-360-wired" ? convertedXbox : converted;
+                            var target = UniversalOutputEncoder.Length(activeProfile) switch {
+                                18 => convertedXbox, 48 => convertedDS3, 17 => convertedModernXbox,
+                                9 => convertedStadia, 7 => convertedF310, _ => converted
+                            };
                             UniversalOutputEncoder.Encode(UniversalOutputEncoder.Decode(adapter, report, payload,
                                 new ControllerState(left.x,left.y,right.x,right.y)),activeProfile,target);
                             virtualPad.Submit(target);

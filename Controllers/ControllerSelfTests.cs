@@ -171,6 +171,45 @@ public static class ControllerSelfTests
             UniversalOutputEncoder.Encode(state,"dualsense",sony);Check(sony[7]==0x28 && sony[4]==87);
             var xboxPayload=new byte[18];UniversalOutputEncoder.Encode(state,"xbox-360-wired",xboxPayload);Check(native.AsSpan().SequenceEqual(xboxPayload));
         });
+        Test("Advanced PlayStation output layouts",()=>{
+            var state=new UniversalControllerState(new ControllerState(1,-1,0,0),0x21,0x15,1,87,0);
+            var ds3=new byte[UniversalOutputEncoder.Length("dualshock-3")];
+            UniversalOutputEncoder.Encode(state,"dualshock-3",ds3);
+            Check(ds3.Length==48 && ds3[1]==0x31 && ds3[2]==0x45 && ds3[3]==1);
+            Check(ds3[5]==255 && ds3[6]==0 && ds3[7]==128 && ds3[8]==128);
+            Check(ds3[13]==255 && ds3[14]==255 && ds3[15]==0 && ds3[17]==87 && ds3[23]==255);
+            Check(BinaryPrimitives.ReadUInt16BigEndian(ds3.AsSpan(40))==512);
+            var edge=new byte[UniversalOutputEncoder.Length("dualsense-edge")];
+            UniversalOutputEncoder.Encode(state,"dualsense-edge",edge);
+            Check(edge.Length==63 && edge[0]==255 && edge[1]==0 && edge[4]==87 && edge[7]==0x21 && edge[8]==0x15 && edge[9]==1);
+            Check(edge[32]==128 && edge[36]==128 && edge[48]==128);
+            Check(VirtualOutputRegistry.Resolve(VirtualOutputRegistry.DS3,"dualsense")=="dualshock-3");
+            Check(VirtualOutputRegistry.Resolve(VirtualOutputRegistry.Edge,"dualsense")=="dualsense-edge");
+            foreach(var choice in VirtualOutputRegistry.AdvancedOptions) Check(Array.IndexOf(VirtualOutputRegistry.MainOptions,choice)<0);
+        });
+        Test("Additional output layouts",()=>{
+            var state=new UniversalControllerState(new ControllerState(1,-1,0,0),0x21,0x15,1,255,0);
+            foreach(var profile in new[]{"xbox-one-original","xbox-one-s","xbox-series-xs","xbox-elite-v2"}) {
+                var p=new byte[UniversalOutputEncoder.Length(profile)]; UniversalOutputEncoder.Encode(state,profile,p);
+                Check(p.Length==17 && p[0]==255 && p[1]==255 && p[2]==0 && p[3]==0);
+                Check(BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(8))==1023 && p[12]==0x51 && p[14]==2 && p[15]==1);
+            }
+            var sw=new byte[48]; UniversalOutputEncoder.Encode(state,"switch-pro-usb",sw);
+            Check(UniversalOutputEncoder.Length("switch-pro-usb")==48);
+            Check(sw[2]==4 && sw[3]==17 && sw[4]==198);
+            Check(sw[5]==0 && sw[6]==14 && sw[7]==224);
+            Check(sw[8]==0 && sw[9]==8 && sw[10]==128);
+            UniversalOutputEncoder.Encode(new UniversalControllerState(new ControllerState(0,0,0,0),8,0,0,0,0),"switch-pro-usb",sw);
+            Check(sw[2]==0 && sw[3]==0 && sw[4]==0 && sw[5]==0 && sw[6]==8 && sw[7]==128);
+            var stadia=new byte[9]; UniversalOutputEncoder.Encode(state,"stadia-controller-usb",stadia);
+            Check(stadia[0]==1 && stadia[1]==0x51 && stadia[2]==1 && stadia[3]==255 && stadia[4]==1 && stadia[7]==255);
+            var f310=new byte[7]; UniversalOutputEncoder.Encode(state,"logitech-f310",f310);
+            Check(f310[0]==255 && f310[1]==0 && f310[4]==0x21 && f310[5]==0x15);
+            foreach(var choice in VirtualOutputRegistry.AdvancedOptions) {
+                Check(Array.IndexOf(VirtualOutputRegistry.MainOptions,choice)<0);
+                Check(VirtualOutputRegistry.IsAvailable(choice,"dualshock-4-v2"));
+            }
+        });
         lines.Add($"Result: {lines.Count-failed}/{lines.Count} passed");
         lines.Add("Synthetic reports only; no physical HID, HidHide or virtual driver validation.");
         File.WriteAllLines("self-test.log",lines);
