@@ -10,7 +10,10 @@ public sealed class HidHideManager
 {
     const string Cli = @"C:\Program Files\Nefarius Software Solutions\HidHide\x64\HidHideCLI.exe";
     string? ownedDevice;
-    bool ownedCloak;
+    static bool ownedCloak;
+    static readonly object Gate = new();
+    static readonly HashSet<string> Active = new(StringComparer.OrdinalIgnoreCase);
+    string? leasedDevice;
 
     static string Run(params string[] args)
     {
@@ -67,15 +70,23 @@ public sealed class HidHideManager
 
     public void Hide(string path)
     {
+        lock (Gate) HideCore(path);
+    }
+
+    void HideCore(string path)
+    {
+        if (leasedDevice != null) throw new InvalidOperationException("Already hiding a device.");
         Authorize();
         if (!PhysicalDevices().TryGetValue(path, out var id))
             throw new IOException("Physical USB/Bluetooth device could not be verified.");
+        if (Active.Contains(id)) throw new InvalidOperationException("Device already leased.");
         string state = Run("--cloak-state");
         bool on = state.Contains("--cloak-on", StringComparison.OrdinalIgnoreCase);
         if (!on && !state.Contains("--cloak-off", StringComparison.OrdinalIgnoreCase))
             throw new IOException("Unknown HidHide cloak state.");
         if (!on && !string.IsNullOrWhiteSpace(Run("--dev-list")))
             throw new IOException("HidHide is off with existing hidden devices. Enable it manually first.");
+        leasedDevice = id; Active.Add(id);
         try {
             if (!Hidden(id)) {
                 ownedDevice = id;
@@ -92,12 +103,18 @@ public sealed class HidHideManager
 
     public void Restore()
     {
+        lock (Gate) RestoreCore();
+    }
+
+    void RestoreCore()
+    {
         if (ownedDevice != null) {
             Run("--dev-unhide", ownedDevice);
             if (Hidden(ownedDevice)) throw new IOException("Device still hidden.");
             ownedDevice = null;
         }
-        if (ownedCloak) {
+        if (leasedDevice != null) { Active.Remove(leasedDevice); leasedDevice = null; }
+        if (ownedCloak && Active.Count == 0) {
             // Do not disable hiding if another device was added in the meantime.
             if (string.IsNullOrWhiteSpace(Run("--dev-list"))) Run("--cloak-off");
             ownedCloak = false;

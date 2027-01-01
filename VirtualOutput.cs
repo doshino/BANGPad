@@ -16,6 +16,7 @@ public sealed class VirtualOutput : IDisposable
     string? physicalPath;
     string lastError = "";
     bool hidden;
+    bool restoreRequested;
     bool physicalOnly;
 
     public VirtualOutput(Bridge bridge, Button button)
@@ -39,6 +40,12 @@ public sealed class VirtualOutput : IDisposable
 
     public void Stop()
     {
+        restoreRequested = false;
+        Release();
+    }
+
+    void Release()
+    {
         try { hiding.Restore(); hidden = false; }
         catch (Exception ex) { Report(ex); }
         finally { bridge.SetVirtualOutput(false); }
@@ -51,6 +58,7 @@ public sealed class VirtualOutput : IDisposable
         if (bridge.VirtualRequested || bridge.VirtualConnected) { Stop(); return; }
         if (!bridge.PhysicalConnected || physicalPath == null || physicalOnly) return;
         lastError = "";
+        restoreRequested = true;
         bridge.SetVirtualOutput(true);
     }
 
@@ -60,7 +68,9 @@ public sealed class VirtualOutput : IDisposable
             try { hiding.Hide(physicalPath); hidden = true; }
             catch (Exception ex) { Stop(); Report(ex); }
         }
-        if (hidden && (!bridge.VirtualConnected || !bridge.VirtualRequested)) Stop();
+        if (hidden && (!bridge.VirtualConnected || !bridge.VirtualRequested)) {
+            Release();
+        }
         button.IsEnabled = bridge.PhysicalConnected && !physicalOnly;
         button.Content = physicalOnly ? "Virtual Output: unavailable" : bridge.VirtualConnected && hidden ? "Virtual Output: ON" :
             bridge.VirtualRequested ? "Virtual Output: Starting..." : "Virtual Output: OFF";
@@ -72,6 +82,16 @@ public sealed class VirtualOutput : IDisposable
             lastError = error;
             Stop();
             Report(new IOException(error));
+        }
+    }
+
+    public void SuspendForReconnect() => Release();
+
+    public void ResumeAfterReconnect()
+    {
+        if (restoreRequested && bridge.PhysicalConnected && !hidden) {
+            lastError = "";
+            bridge.SetVirtualOutput(true);
         }
     }
 

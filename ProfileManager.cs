@@ -7,20 +7,22 @@ namespace StickLab;
 public sealed class ProfileManager
 {
     public sealed record Store(Guid Active, List<GameProfile> Profiles, List<Guid>? Favorites = null);
-    readonly string folder = AppStorage.Folder;
+    readonly string folder;
     string FilePath => Path.Combine(folder, "profiles.json");
     static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
     public Store Data { get; private set; }
     public GameProfile Active => Data.Profiles.First(p => p.Id == Data.Active);
-    public ProfileManager()
+    public ProfileManager(string? deviceFolder = null, Store? seed = null)
     {
-        AppStorage.Migrate("profiles.json");
+        folder = deviceFolder ?? AppStorage.Folder;
+        if (deviceFolder == null) AppStorage.Migrate("profiles.json");
         if (File.Exists(FilePath))
         {
             Data = JsonSerializer.Deserialize<Store>(File.ReadAllText(FilePath)) ?? throw new IOException("Empty profile store.");
             Validate(Data);
             return;
         }
+        if (seed != null) { Data = seed; Commit(seed); return; }
         var t = new Tuning(Shape: "Disabled");
         var p = new GameProfile(Guid.NewGuid(), "Default", t, t);
         var list = new List<GameProfile> { p };

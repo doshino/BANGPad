@@ -23,9 +23,10 @@ public sealed class CalibrationWindow : UserControl, IDisposable
     static Brush B(string hex) => AppTheme.Brush(hex);
     static readonly Brush Bg = B("#080808"), PanelBg = B("#131313"), ControlBg = B("#202020"), Edge = B("#383838"), TextBg = B("#F2F2F2"), Muted = B("#AAAAAA"), Accent = B("#FF3333"), Selected = B("#681818");
 
-    public CalibrationWindow(Bridge bridge)
+    readonly Action<CalibrationSettings>? saveCalibration;
+    public CalibrationWindow(Bridge bridge, Action<CalibrationSettings>? saveCalibration = null)
     {
-        this.bridge = bridge; draft = bridge.Calibration;
+        this.bridge = bridge; this.saveCalibration=saveCalibration; draft = bridge.Calibration;
         
         
         
@@ -72,7 +73,7 @@ public sealed class CalibrationWindow : UserControl, IDisposable
     }
     void Safe(Action action) { try { action(); } catch(Exception ex) { info.Text=ex.Message; enabled.IsChecked=draft.Enabled; Refresh(); } }
     void Select(int index) { selected=index; left.Background=index==0?Selected:ControlBg; right.Background=index==1?Selected:ControlBg; }
-    void Commit(CalibrationSettings next) { next.Save(); draft=next; bridge.Calibration=next; enabled.IsChecked=next.Enabled; }
+    void Commit(CalibrationSettings next) { if(saveCalibration!=null)saveCalibration(next); else next.Save(); draft=next; bridge.Calibration=next; enabled.IsChecked=next.Enabled; }
     void Start()
     {
         if(!bridge.PhysicalConnected) throw new InvalidOperationException("Controller disconnected.");

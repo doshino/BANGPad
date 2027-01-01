@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -65,8 +66,18 @@ public class MainWindow : Window
     // VARIABLES
     // ==========================================
 
-    readonly Bridge bridge = new();
-    readonly PerformanceHistory history = new();
+    readonly Bridge idleBridge = new();
+    readonly PerformanceHistory idleHistory = new();
+    readonly ControllerSessionManager sessions = new();
+    readonly Dictionary<ControllerSession,VirtualOutput> outputs = new();
+    Bridge bridge => sessions.Selected?.Bridge ?? idleBridge;
+    PerformanceHistory history => sessions.Selected?.History ?? idleHistory;
+    static readonly Brush VirtualOnBackground = new SolidColorBrush(Color.FromRgb(22,77,48));
+    static readonly Brush VirtualOnLightBackground = new SolidColorBrush(Color.FromRgb(187,247,208));
+    static readonly Brush VirtualOnLightForeground = new SolidColorBrush(Color.FromRgb(22,101,52));
+    static readonly Brush VirtualOnForeground = new SolidColorBrush(Color.FromRgb(86,212,155));
+    Button sessionButton = null!, outputButton = null!;
+    VirtualOutput? virtualOutput => sessions.Selected is { } selected && outputs.TryGetValue(selected,out var output) ? output : null;
     readonly ContentControl pageHost = new();
     readonly ContentControl tuningHost = new();
     Grid dashboard = null!;
@@ -77,7 +88,7 @@ public class MainWindow : Window
     Button powerButton = null!;
     Action? leavePage;
     Action? leaveCurve;
-    bool stopping, starting, powerBusy, menuOpen;
+    bool stopping, starting, menuOpen;
     Border menuShade = null!;
     readonly TranslateTransform menuSlide = new(-330, 0);
     void SetMenu(bool open)
@@ -173,27 +184,34 @@ public class MainWindow : Window
         var panel=new StackPanel{Margin=new Thickness(24)};
         var hero=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};hero.Children.Add(AppTheme.Logo(88));
         var title=Text("BANGPad",30,AccentColor,true);title.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(title);
-        var version=Text("0.3.0 Beta",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
+        var version=Text("0.4.0 Alpha 1.5 HF1",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
         var info=new StackPanel();info.Children.Add(Text("Precision without compromise",19,TextColor,true));info.Children.Add(new TextBlock{Text="Controller customization, directional deadzones, calibration, response curves and virtual output.",Foreground=MutedColor,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,12)});info.Children.Add(Text("Developed by Doshino  •  HIDMaestro & HidHide",13,MutedColor));
         panel.Children.Add(new Border{Child=info,Background=RGB("#191919"),BorderBrush=RGB("#383838"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(18),Margin=new Thickness(0,18,0,12)});
         var links=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};links.Children.Add(AppTheme.ActionButton("↗  GitHub",()=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad"){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(ex.Message);}}));links.Children.Add(AppTheme.ActionButton("♧  Community / Discord",OpenCommunity));panel.Children.Add(links);ShowAux("About BANGPad",panel,620,490);
     }
     void CloseTuning() { CloseCurve(); var close=leaveTuning; leaveTuning=null; close?.Invoke(); }
     Action? leaveTuning;
-    void OpenCleanup() { CloseTuning(); if(!bridge.PhysicalConnected) { tuningHost.Content=stickScroll; MessageBox.Show("Connect a controller first."); return; } var panel=new CalibrationWindow(bridge); leaveTuning=panel.Dispose; tuningHost.Content=Scroll(panel); }
+    void OpenCleanup() { CloseTuning(); if(!bridge.PhysicalConnected) { tuningHost.Content=stickScroll; MessageBox.Show("Connect a controller first."); return; } var panel=new CalibrationWindow(bridge, SaveSelectedCalibration); leaveTuning=panel.Dispose; tuningHost.Content=Scroll(panel); }
 
     void CloseCurve() { var close = leaveCurve; leaveCurve = null; close?.Invoke(); }
     void ShowDashboard() { LeavePage(); pageHost.Content = dashboard; }
     void LeavePage() { CloseTuning(); var close = leavePage; leavePage = null; close?.Invoke(); pageHost.Content = null; if (stickTuning != null) tuningHost.Content = stickScroll; }
     void ShowPage(UIElement page, Action? cleanup = null) { LeavePage(); pageHost.Content = page; leavePage = cleanup; SetMenu(false); }
-    async void TogglePower() { if(powerBusy || starting || stopping) return; powerBusy=true; powerButton.IsEnabled=false; try { if(cancel==null) { reconnectWanted=false; Connect(); } else { reconnectWanted=false; stopping=true; powerButton.Content="Stopping..."; virtualOutput?.Stop(); cancel.Cancel(); } await Task.Delay(750); } finally { powerBusy=false; powerButton.IsEnabled=!starting&&!stopping; } }
-    void OpenCalibration() { if (!bridge.PhysicalConnected) { MessageBox.Show("Connect a controller first."); return; } var panel = new CalibrationWindow(bridge); ShowPage(panel, panel.Dispose); }
+    void TogglePower() { if(starting || stopping) return; if(sessions.Selected is { } selected) DisconnectSession(selected.Path); else Connect(); }
+
+    void OpenCalibration() { if (!bridge.PhysicalConnected) { MessageBox.Show("Connect a controller first."); return; } var panel = new CalibrationWindow(bridge, SaveSelectedCalibration); ShowPage(panel, panel.Dispose); }
     void OpenCommunity() { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://discord.gg/My2Dyr3SbV") { UseShellExecute = true }); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
 
-    ProfileManager? profiles;
+    ProfileManager? idleProfiles;
+    readonly Dictionary<ControllerSession,ControllerConfiguration> configurations = new();
+    ControllerConfiguration? selectedConfiguration => sessions.Selected is {} selected && configurations.TryGetValue(selected,out var config) ? config : null;
+    ProfileManager? profiles => selectedConfiguration?.Profiles ?? idleProfiles;
+    void SaveSelectedCalibration(CalibrationSettings next) { if(selectedConfiguration is {} config) config.SaveCalibration(next); else next.Save(); }
     Button? quickProfiles;
     Popup? profilePopup;
-    readonly List<StickPair> undoHistory=new(), redoHistory=new();
+    readonly List<StickPair> idleUndo=new(), idleRedo=new();
+    List<StickPair> undoHistory => selectedConfiguration?.Undo ?? idleUndo;
+    List<StickPair> redoHistory => selectedConfiguration?.Redo ?? idleRedo;
     StickPair? historyPair;
     bool historyBusy;
     Button? undoButton, redoButton;
@@ -258,11 +276,10 @@ public class MainWindow : Window
 
     readonly TextBlock profileStatus = new();
     readonly TextBlock curveStatus = new();
-    VirtualOutput? virtualOutput;
     string physicalModel = "";
     string physicalConnection = "";
 
-    CancellationTokenSource? cancel;
+
 
     readonly Canvas plot = new()
     {
@@ -345,7 +362,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.3.0 Beta";
+        Title = "BANGPad - 0.4.0 Alpha 1.5 HF1";
         UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
@@ -366,7 +383,7 @@ public class MainWindow : Window
 
         try { bridge.Calibration = CalibrationSettings.Load(); }
         catch (Exception ex) { MessageBox.Show("Calibration ignored: " + ex.Message); }
-        try { profiles = new ProfileManager(); bridge.SetTunings(profiles.Active.Pair); }
+        try { idleProfiles = new ProfileManager(); bridge.SetTunings(idleProfiles.Active.Pair); }
         catch (Exception ex) { MessageBox.Show("Profiles unavailable: " + ex.Message); }
         CreateStyles();
         CreateInterface();
@@ -380,19 +397,26 @@ public class MainWindow : Window
 
         timer.Start();
 
-        Loaded += (_, _) => { if(settings.RememberController)LoadControllerPreference(); reconnectTimer.Tick += (_, _) => { if (!closingApp && settings.AutoReconnect && reconnectWanted && !powerBusy && !starting && !stopping && cancel == null) Connect(rememberedPath, true); }; reconnectTimer.Start(); if(settings.AutoConnect)Connect(null,true); if(settings.StartMinimized){WindowState=WindowState.Minimized;} if(settings.CheckUpdates)_=CheckRelease(); };
+        Loaded += (_, _) => { if(settings.RememberController)LoadControllerPreference(); reconnectTimer.Tick += async (_, _) => await ReconnectSessions(); reconnectTimer.Start(); if(settings.AutoConnect)Connect(null,true); if(settings.StartMinimized){WindowState=WindowState.Minimized;} if(settings.CheckUpdates)_=CheckRelease(); };
 
-        Closing += (_, e) =>
+        Closing += async (_, e) =>
         {
+            if(closingApp){e.Cancel=!shutdownComplete;return;}
             if(settings.CloseToTray&&!exitRequested){e.Cancel=true;SaveBounds();HideTray();return;}
             CloseCurve();
-            if (!ConfirmProfileChanges()) { e.Cancel = true; exitRequested=false; return; }
+            if (!ConfirmProfileChanges() || configurations.Any(kv => kv.Key != sessions.Selected && !ConfirmDeviceChanges(kv.Key, kv.Value))) { e.Cancel = true; exitRequested=false; return; }
             SaveBounds();tray?.Dispose();
             closingApp = true; reconnectWanted = false; reconnectTimer.Stop();
             LeavePage();
             timer.Stop();
-            virtualOutput?.Dispose();
-            cancel?.Cancel();
+            e.Cancel=true;
+            while(starting || stopping) await Task.Delay(50);
+            foreach(var output in outputs.Values) output.Dispose();
+            await sessions.StopAllAsync();
+            outputs.Clear();
+            configurations.Clear();
+            shutdownComplete=true;
+            Close();
         };
     }
 
@@ -752,7 +776,10 @@ public class MainWindow : Window
 
         virtualButton.IsEnabled = false;
 
-        virtualOutput = new VirtualOutput(bridge, virtualButton);
+        outputButton=virtualButton;
+        outputButton.Click+=(_,_)=>ToggleSelectedOutput();
+        sessionButton=MakeButton("Controllers: 0",OpenControllers);
+        nav.Children.Add(sessionButton);
 
         actions.Children.Add(virtualButton);
 
@@ -776,7 +803,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "0.3.0 BETA",
+            "0.4.0 ALPHA 1.5 HF1",
             11,
             MutedColor
         );
@@ -1824,6 +1851,13 @@ public class MainWindow : Window
             "Profile: " + profiles.Active.Name + (profiles.Active.Pair != bridge.Tunings ? " * (unsaved)" : "");
     }
 
+    bool ConfirmDeviceChanges(ControllerSession session, ControllerConfiguration config)
+    {
+        if(config.Profiles.Active.Pair == session.Bridge.Tunings) return true;
+        var result = MessageBox.Show(this, "Save changes for " + ControllerRegistry.Resolve(session.Path).Model + "?", "Profiles", MessageBoxButton.YesNoCancel);
+        if(result == MessageBoxResult.Cancel) return false;
+        try { if(result == MessageBoxResult.Yes) config.Profiles.Save(session.Bridge.Tunings); return true; } catch(Exception ex) { MessageBox.Show(ex.Message); return false; }
+    }
     bool ConfirmProfileChanges()
     {
         if (profiles == null || profiles.Active.Pair == bridge.Tunings) return true;
@@ -1885,57 +1919,105 @@ public class MainWindow : Window
     }
 
     readonly DispatcherTimer reconnectTimer = new() { Interval = TimeSpan.FromSeconds(3) };
-    bool closingApp, reconnectWanted;
-    string? rememberedPath, activeDevicePath;
+    bool closingApp, reconnectWanted, shutdownComplete;
+    string? rememberedPath;
     string ControllerPreferencePath => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BANGPad", "controller.json");
     void LoadControllerPreference() { try { if(File.Exists(ControllerPreferencePath)) rememberedPath=JsonSerializer.Deserialize<string>(File.ReadAllText(ControllerPreferencePath)); } catch { } }
     void RememberController(string path) { rememberedPath=path; try { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(ControllerPreferencePath)!); File.WriteAllText(ControllerPreferencePath,JsonSerializer.Serialize(path)); } catch { } }
     void OpenControllers()
     {
-        var panel = new ControllerPage(bridge, () => activeDevicePath, () => rememberedPath,
-            () => starting || stopping || powerBusy || cancel != null,
-            path => { reconnectWanted=false; Connect(path); },
-            () => { reconnectWanted=false; if(cancel!=null && !stopping) { stopping=true; powerButton.IsEnabled=false; powerButton.Content="Stopping..."; virtualOutput?.Stop(); cancel.Cancel(); } },
-            () => virtualOutput?.ToggleOutput(), () => virtualOutput?.IsHidden == true, OpenHidHide, () => settings, OpenSettings);
+        var panel=new ControllerPage(sessions,()=>starting||stopping,ConnectPath,SelectSession,DisconnectSession,ToggleSelectedOutput,()=>virtualOutput?.IsHidden==true,OpenHidHide,()=>settings,OpenSettings);
         ShowPage(panel,panel.Dispose);
     }
-    async void Connect(string? preferred = null, bool automatic = false)
+    void ConnectPath(string path)=>Connect(path);
+    void RefreshSessionSelection()
     {
-        if (closingApp || cancel != null || starting || stopping) return;
-        starting=true; powerButton.IsEnabled=false; powerButton.Content="Starting...";
-        DispatcherTimer? readyTimer=null;
-        bool attempted=false, wasReady=false;
-        try
-        {
-            var devices = await Task.Run(() => { HidHideManager.Authorize(); return Devices.Find(); });
-            if(closingApp) return;
-            if(devices.Length==0) { status.Text="No supported physical controller detected."; status.Foreground=MutedColor; if(automatic && settings.AutoReconnect) reconnectWanted=true; return; }
-            string? devicePath = Array.Find(devices,p=>string.Equals(p,preferred??rememberedPath,StringComparison.OrdinalIgnoreCase));
-            if(devicePath==null && preferred!=null) { status.Text="Selected controller unavailable."; return; }
-            if(devicePath==null) devicePath=devices.Length==1?devices[0]:automatic?null:SelectController(devices);
-            if(devicePath==null) { status.Text="Select a controller from the Controller page."; return; }
-            var adapter=ControllerRegistry.Resolve(devicePath);
-            activeDevicePath=devicePath; virtualOutput?.SetPhysicalPath(devicePath);
-            physicalModel=adapter.Model; physicalConnection=adapter.Connection;
-            cancel=new CancellationTokenSource(); attempted=true;
-            readyTimer=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(100) };
-            readyTimer.Tick+=(_,_)=> { if(bridge.PhysicalConnected && !stopping && !closingApp) { wasReady=true; if(settings.RememberController)RememberController(devicePath); if(settings.AutoVirtual&&!bridge.VirtualRequested&&!bridge.VirtualConnected)virtualOutput?.ToggleOutput(); starting=false; powerButton.Content="⏻ Stop"; powerButton.IsEnabled=!powerBusy; readyTimer.Stop(); } };
-            readyTimer.Start();
-            var token=cancel.Token;
-            await Task.Run(()=>bridge.ReadPhysical(devicePath,token));
-            status.Text="Controller disconnected."; status.Foreground=MutedColor;
-        }
-        catch(OperationCanceledException) { status.Text="Controller disconnected."; status.Foreground=MutedColor; }
-        catch(Exception ex) { status.Text=$"Error: {ex.Message}"; status.Foreground=AccentColor; }
-        finally
-        {
-            readyTimer?.Stop();
-            if(settings.AutoReconnect && attempted && !stopping && !closingApp && (wasReady || automatic)) reconnectWanted=true;
-            activeDevicePath=null; virtualOutput?.Stop();
-            await Task.Delay(750);
-            cancel?.Dispose(); cancel=null; starting=stopping=false;
-            if(!closingApp) { powerButton.Content="⏻ Start"; powerButton.IsEnabled=!powerBusy; }
-        }
+        var selected=sessions.Selected;
+        if(selected!=null){var adapter=ControllerRegistry.Resolve(selected.Path);physicalModel=adapter.Model;physicalConnection=adapter.Connection;}
+        historyPair=bridge.Tunings;lastGeometry=null;trail.Points.Clear();
+        Load();RefreshProfileStatus();
+    }
+    void SelectSession(string path)
+    {
+        if(starting||stopping||closingApp||sessions.Selected?.Path==path)return;
+        CloseTuning();
+        if(profilePopup!=null)profilePopup.IsOpen=false;
+        sessions.Select(path);RefreshSessionSelection();
+    }
+    void ToggleSelectedOutput()
+    {
+        if(sessions.Selected is not {} selected || !outputs.TryGetValue(selected,out var output))return;
+        output.ToggleOutput();
+    }
+    async void DisconnectSession(string path)
+    {
+        if(starting||stopping||closingApp)return;
+        var session=Array.Find(sessions.Sessions,s=>string.Equals(s.Path,path,StringComparison.OrdinalIgnoreCase));if(session==null)return;
+        bool selected=session==sessions.Selected;
+        if(selected){CloseTuning();if(!ConfirmProfileChanges())return;if(pageHost.Content is not ControllerPage){LeavePage();pageHost.Content=dashboard;}}
+        if(!selected && configurations.TryGetValue(session,out var config) && !ConfirmDeviceChanges(session,config))return;
+        stopping=true;reconnectWanted=false;
+        try {if(outputs.Remove(session,out var output))output.Dispose();await sessions.RemoveAsync(path);configurations.Remove(session);if(selected)RefreshSessionSelection();}
+        catch(Exception ex){MessageBox.Show(ex.Message);}finally{stopping=false;}
+    }
+    async void Connect(string? preferred=null,bool automatic=false)
+    {
+        if(closingApp||starting||stopping)return;
+        starting=true;
+        try {
+            var devices=await Task.Run(()=>{HidHideManager.Authorize();return Devices.Find();});
+            if(closingApp)return;
+            string? path=Array.Find(devices,p=>string.Equals(p,preferred??rememberedPath,StringComparison.OrdinalIgnoreCase));
+            if(path==null&&preferred==null)path=devices.Length==1?devices[0]:automatic?null:devices.Length>0?SelectController(devices):null;
+            if(path==null){status.Text="Select an available controller from Controllers.";if(automatic&&settings.AutoReconnect)reconnectWanted=true;return;}
+            if(Array.Exists(sessions.Sessions,s=>string.Equals(s.Path,path,StringComparison.OrdinalIgnoreCase)))return;
+            bool first=sessions.Selected==null;
+            if(idleProfiles==null)throw new InvalidOperationException("Profiles unavailable.");
+            var config=new ControllerConfiguration(path,idleProfiles,idleBridge.Calibration);
+            var session=sessions.Add(path,config.Profiles.Active.Pair,config.Calibration);
+            configurations.Add(session,config);
+            var output=new VirtualOutput(session.Bridge,new Button());output.SetPhysicalPath(path);outputs.Add(session,output);
+            session.Start();if(first)RefreshSessionSelection();
+            for(int i=0;i<50&&!closingApp&&!session.Bridge.PhysicalConnected&&session.Running;i++)await Task.Delay(100);
+            if(closingApp)return;
+            if(!session.Bridge.PhysicalConnected){output.Dispose();outputs.Remove(session);await sessions.RemoveAsync(path);configurations.Remove(session);if(first)RefreshSessionSelection();status.Text=session.Error??"Controller connection failed.";return;}
+            if(settings.RememberController)RememberController(path);
+            if(settings.AutoVirtual)output.ToggleOutput();
+            reconnectWanted=false;
+        }catch(Exception ex){status.Text=ex.Message;MessageBox.Show(ex.Message);}finally{starting=false;}
+    }
+    async Task ReconnectSessions()
+    {
+        if(closingApp || starting || stopping || !settings.AutoReconnect) return;
+        if(sessions.Selected == null && reconnectWanted) { Connect(rememberedPath,true); return; }
+        var pending = sessions.Sessions.Where(s => !s.Running && !s.Bridge.PhysicalConnected).ToArray();
+        if(pending.Length == 0) return;
+        starting = true;
+        try {
+            var devices = await Task.Run(() => Devices.Find());
+            foreach(var session in pending) {
+                if(closingApp || !settings.AutoReconnect) break;
+                if(!devices.Any(p => string.Equals(p,session.Path,StringComparison.OrdinalIgnoreCase))) continue;
+                if(!outputs.TryGetValue(session,out var output)) continue;
+                output.SuspendForReconnect();
+                await session.StopAsync();
+                if(closingApp) break;
+                session.Start();
+                for(int i=0;i<50 && !closingApp && session.Running && !session.Bridge.PhysicalConnected;i++) await Task.Delay(100);
+                if(!closingApp && session.Bridge.PhysicalConnected) output.ResumeAfterReconnect();
+            }
+        } catch(Exception ex) { status.Text = "Reconnect: " + ex.Message; }
+        finally { starting = false; }
+    }
+    void RefreshSessions()
+    {
+        sessionButton.Content=$"Controllers: {sessions.Sessions.Count(s=>s.Bridge.PhysicalConnected)}";
+        powerButton.Content=starting?"Starting...":stopping?"Stopping...":sessions.Selected==null?"⏻ Start":"⏻ Stop";
+        powerButton.IsEnabled=!starting&&!stopping;
+        outputButton.IsEnabled=bridge.PhysicalConnected&&!stopping;
+        bool on=bridge.VirtualConnected&&virtualOutput?.IsHidden==true;
+        outputButton.Content=on?"Virtual Output: ON":bridge.VirtualRequested?"Virtual Output: Starting...":"Virtual Output: OFF";
+        outputButton.Background=on?(settings.Mode=="Light"?VirtualOnLightBackground:VirtualOnBackground):RGB("#202020");outputButton.Foreground=on?(settings.Mode=="Light"?VirtualOnLightForeground:VirtualOnForeground):RGB("#F2F2F2");
     }
 
     void OpenPerformance()
@@ -2269,6 +2351,7 @@ public class MainWindow : Window
 
     void Draw()
     {
+        RefreshSessions();
         const double c = 200;
         const double r = 190;
 
@@ -2363,6 +2446,7 @@ public class MainWindow : Window
                 lastPerformanceRefresh = now;
                 var p = bridge.Performance.Read();
                 history.Add(bridge, p);
+                foreach(var session in sessions.Sessions)if(session!=sessions.Selected)session.History.Add(session.Bridge,session.Bridge.Performance.Read());
                 metrics.Text = $"Physical: {p.PhysicalHz:F1} Hz | Virtual submissions: {p.VirtualHz:F1}/s | Virtual: {mode}\n" +
                     $"Engine + decode: {p.EngineMean:F2} µs | Submit: {p.SubmitMean:F2} µs | Internal: {p.TotalMean:F2} µs | P95: {p.P95:F2} | P99: {p.P99:F2} | Max: {p.Max:F2} µs\n" +
                     $"Interval jitter (SD): {p.Jitter:F3} ms | Reports: {Interlocked.Read(ref bridge.ReceivedReports)} | Invalid: {Interlocked.Read(ref bridge.InvalidReports)} | Submit errors: {p.Errors} | Window: {p.Count}";
@@ -2376,6 +2460,7 @@ public class MainWindow : Window
             {
                 lastPerformanceRefresh = now;
                 history.Add(bridge, bridge.Performance.Read());
+                foreach(var session in sessions.Sessions)if(session!=sessions.Selected)session.History.Add(session.Bridge,session.Bridge.Performance.Read());
             }
         }
     }
