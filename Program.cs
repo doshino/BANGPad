@@ -158,7 +158,7 @@ public class MainWindow : Window
         var caption=Text(title,16,TextColor,true); header.Children.Add(caption);
         caption.MouseLeftButtonDown+=(_,e)=>{if(e.LeftButton==System.Windows.Input.MouseButtonState.Pressed) window.DragMove();};
         var separator=new Border { Height=1, Background=BorderColor, Margin=new Thickness(16,0,16,0) }; DockPanel.SetDock(separator,Dock.Top); layout.Children.Add(separator);
-        layout.Children.Add(Scroll(content)); window.Content=frame;
+        layout.Children.Add(content is SettingsPage ? content : Scroll(content)); window.Content=frame;
         window.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape){window.Close();e.Handled=true;}};
         window.ShowDialog();
     }
@@ -168,14 +168,14 @@ public class MainWindow : Window
     readonly Line aimLine=new(){X1=200,Y1=200,Stroke=AccentColor,StrokeThickness=1.5,IsHitTestVisible=false};
     readonly Polyline trail=new(){Stroke=AccentColor,StrokeThickness=1,Opacity=.55,IsHitTestVisible=false};
     int trailStick=-1;
-    void OpenSettings()=>ShowAux("BANGPad - Settings",new SettingsPage(settings,ApplySettings),820,540);
+    void OpenSettings()=>ShowAux("BANGPad - Settings",new SettingsPage(settings,ApplySettings),940,690);
     async Task ApplySettings(AppSettings next){if(next.StartWithWindows!=settings.StartWithWindows)await AppSettings.Startup(next.StartWithWindows);next.Save();settings=next;Topmost=settings.AlwaysOnTop;if(!settings.AutoReconnect)reconnectWanted=false;if(!settings.RememberController)rememberedPath=null;}
     void RestoreTray(){Show();WindowState=WindowState.Normal;Activate();if(tray!=null)tray.Visible=false;}
     void HideTray(){if(tray==null)return;tray.Visible=true;Hide();if(settings.Notifications)tray.ShowBalloonTip(1500,"BANGPad","Running in the background",System.Windows.Forms.ToolTipIcon.Info);}
     void InitTray(){tray=new System.Windows.Forms.NotifyIcon{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??System.Drawing.SystemIcons.Application,Text="BANGPad"};var menu=new System.Windows.Forms.ContextMenuStrip();menu.Items.Add("Open BANGPad",null,(_,_)=>Dispatcher.Invoke(RestoreTray));menu.Items.Add("Exit",null,(_,_)=>Dispatcher.Invoke(()=>{exitRequested=true;Close();}));tray.ContextMenuStrip=menu;tray.DoubleClick+=(_,_)=>Dispatcher.Invoke(RestoreTray);}
     void SaveBounds(){if(!settings.RememberWindow)return;var b=RestoreBounds;if(b.IsEmpty||!double.IsFinite(b.X)||!double.IsFinite(b.Y)||b.Width<MinWidth||b.Height<MinHeight)return;try{settings=settings with{X=b.X,Y=b.Y,Width=b.Width,Height=b.Height};settings.Save();}catch{}}
     async Task CheckRelease(){try{using var http=new System.Net.Http.HttpClient{Timeout=TimeSpan.FromSeconds(8)};http.DefaultRequestHeaders.UserAgent.ParseAdd("BANGPad/0.3.0");using var doc=JsonDocument.Parse(await http.GetStringAsync("https://api.github.com/repos/Doshino/BANGPad/releases/latest"));var tag=doc.RootElement.GetProperty("tag_name").GetString()??"";if(Version.TryParse(tag.TrimStart('v').Split('-')[0],out var v)&&v>new Version(0,3,0)&&!closingApp&&settings.CheckUpdates)MessageBox.Show("New release available: "+tag+"\nhttps://github.com/Doshino/BANGPad/releases","BANGPad");}catch{}}
-    void OpenAbout() { var panel=new StackPanel { Margin=new Thickness(24) }; panel.Children.Add(new Image { Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png")), Height=100 }); panel.Children.Add(Text("BANGPad — 0.3.0 Alpha 4",22,AccentColor,true)); panel.Children.Add(Text("Precision without compromise.")); panel.Children.Add(new TextBlock { Text="Controller customization, directional deadzones, calibration, response curves and virtual output. Developed by Doshino. Powered by HIDMaestro and HidHide.", TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,16,0,16) }); panel.Children.Add(MakeButton("Community / Discord",OpenCommunity)); panel.Children.Add(MakeButton("GitHub",()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad") { UseShellExecute=true }))); ShowAux("About BANGPad",panel,560,420); }
+    void OpenAbout() { var panel=new StackPanel { Margin=new Thickness(24) }; panel.Children.Add(new Image { Source=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png")), Height=100 }); panel.Children.Add(Text("BANGPad — 0.3.0 Alpha 4 HF1",22,AccentColor,true)); panel.Children.Add(Text("Precision without compromise.")); panel.Children.Add(new TextBlock { Text="Controller customization, directional deadzones, calibration, response curves and virtual output. Developed by Doshino. Powered by HIDMaestro and HidHide.", TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,16,0,16) }); panel.Children.Add(MakeButton("Community / Discord",OpenCommunity)); panel.Children.Add(MakeButton("GitHub",()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad") { UseShellExecute=true }))); ShowAux("About BANGPad",panel,560,420); }
     void CloseTuning() { CloseCurve(); var close=leaveTuning; leaveTuning=null; close?.Invoke(); }
     Action? leaveTuning;
     void OpenCleanup() { CloseTuning(); if(!bridge.PhysicalConnected) { tuningHost.Content=stickScroll; MessageBox.Show("Connect a controller first."); return; } var panel=new CalibrationWindow(bridge); leaveTuning=panel.Dispose; tuningHost.Content=Scroll(panel); }
@@ -322,7 +322,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.3.0 Alpha 4";
+        Title = "BANGPad - 0.3.0 Alpha 4 HF1";
         UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
@@ -756,7 +756,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "0.3.0 ALPHA 4",
+            "0.3.0 ALPHA 4 HF1",
             11,
             MutedColor
         );
