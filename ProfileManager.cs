@@ -43,6 +43,8 @@ public sealed class ProfileManager
             if (!double.IsFinite(v) || v < 0 || v > .95) throw new IOException("Invalid deadzone value.");
         foreach (double v in new[] { t.SensitivityX, t.SensitivityY })
             if (!double.IsFinite(v) || v < 0 || v > 2) throw new IOException("Invalid axis sensitivity.");
+        if (!double.IsFinite(t.Smoothing) || t.Smoothing < 0 || t.Smoothing > 100) throw new IOException("Invalid smoothing strength.");
+        if (!double.IsFinite(t.Rotation) || t.Rotation < -180 || t.Rotation > 180 || t.Rotation != Math.Round(t.Rotation)) throw new IOException("Invalid stick rotation.");
         if (!double.IsFinite(t.Curve) || t.Curve < .2 || t.Curve > 3) throw new IOException("Invalid curve.");
     }
     static void Validate(Store s)

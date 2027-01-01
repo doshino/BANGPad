@@ -20,14 +20,35 @@ public record Tuning(
     double SensitivityX = 1,
     double SensitivityY = 1,
     bool InvertX = false,
-    bool InvertY = false)
+    bool InvertY = false,
+    double Rotation = 0,
+    double Smoothing = 0)
 {
+    // Shared immutable lookup: no trigonometry or allocation per HID report.
+    private static readonly (double cos, double sin)[] RotationTable = BuildRotationTable();
+    private static (double cos, double sin)[] BuildRotationTable()
+    {
+        var table = new (double cos, double sin)[361];
+        for (int i = -180; i <= 180; i++)
+        {
+            double radians = i * Math.PI / 180;
+            table[i + 180] = (Math.Cos(radians), Math.Sin(radians));
+        }
+        return table;
+    }
     public (double x, double y) Apply(double x, double y)
     {
         var result = ApplyBase(x, y);
-        if (SensitivityX == 1 && SensitivityY == 1 && !InvertX && !InvertY) return result;
-        return (Math.Clamp(result.x * SensitivityX * (InvertX ? -1 : 1), -1, 1),
-                Math.Clamp(result.y * SensitivityY * (InvertY ? -1 : 1), -1, 1));
+        if (SensitivityX == 1 && SensitivityY == 1 && !InvertX && !InvertY && Rotation == 0) return result;
+        double ox = Math.Clamp(result.x * SensitivityX * (InvertX ? -1 : 1), -1, 1);
+        double oy = Math.Clamp(result.y * SensitivityY * (InvertY ? -1 : 1), -1, 1);
+        if (Rotation == 0 || !double.IsFinite(Rotation)) return (ox, oy);
+        int angle = (int)Math.Round(Math.Clamp(Rotation, -180, 180));
+        var (cos, sin) = RotationTable[angle + 180];
+        // Positive Y is down; positive angle is clockwise. Uniform saturation preserves direction.
+        double rx = ox * cos - oy * sin, ry = ox * sin + oy * cos;
+        double scale = Math.Max(1, Math.Max(Math.Abs(rx), Math.Abs(ry)));
+        return (rx / scale, ry / scale);
     }
 
     private (double x, double y) ApplyBase(double x, double y)

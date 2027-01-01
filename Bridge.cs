@@ -199,6 +199,10 @@ public sealed class Bridge
             byte[] convertedF310 = new byte[7];
             string activeProfile = profile;
 
+            var leftFilter = new StickSmoothing();
+            var rightFilter = new StickSmoothing();
+            Tuning? previousLeft = null, previousRight = null;
+            CalibrationSettings? previousCalibration = null;
             long previous = 0;
             double hz = 0;
 
@@ -308,6 +312,17 @@ public sealed class Bridge
                 var tuning = Tunings;
                 var left = tuning.Left.Apply(l.Item1, l.Item2);
                 var right = tuning.Right.Apply(r.Item1, r.Item2);
+
+                if (!ReferenceEquals(previousCalibration, calibration))
+                {
+                    leftFilter.Reset(); rightFilter.Reset();
+                    previousCalibration = calibration;
+                }
+                if (!ReferenceEquals(previousLeft, tuning.Left)) leftFilter.Reset();
+                if (!ReferenceEquals(previousRight, tuning.Right)) rightFilter.Reset();
+                previousLeft = tuning.Left; previousRight = tuning.Right;
+                left = leftFilter.Apply(left, tuning.Left.Smoothing, intervalMs);
+                right = rightFilter.Apply(right, tuning.Right.Smoothing, intervalMs);
 
                 long engineEnd = Stopwatch.GetTimestamp();
                 double engineUs = Stopwatch.GetElapsedTime(start, engineEnd).TotalMicroseconds;

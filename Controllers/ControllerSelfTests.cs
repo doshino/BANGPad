@@ -276,6 +276,88 @@ public static class ControllerSelfTests
             var copy = System.Text.Json.JsonSerializer.Deserialize<Tuning>(System.Text.Json.JsonSerializer.Serialize(t))!;
             Check(copy.InvertX && !copy.InvertY);
         });
+        Test("Stick rotation neutral and cardinal directions", () => {
+            var t = new Tuning(); var v = t.Apply(.4,-.3); Near(v.x,.4); Near(v.y,-.3);
+            v = (t with { Rotation = 90 }).Apply(0,-.5); Near(v.x,.5); Near(v.y,0);
+            v = (t with { Rotation = -90 }).Apply(0,-.5); Near(v.x,-.5); Near(v.y,0);
+            v = (t with { Rotation = 180 }).Apply(.4,-.3); Near(v.x,-.4); Near(v.y,.3);
+        });
+        Test("Stick rotation composition and saturation", () => {
+            var t = new Tuning(SensitivityX:2, InvertX:true, Rotation:90);
+            var v = t.Apply(.3,.2); Near(v.x,-.2); Near(v.y,-.6);
+            v = new Tuning(Rotation:45).Apply(1,1); Near(v.x,0); Near(v.y,1);
+            v = new Tuning(Center:.2, Rotation:45).Apply(.1,0); Near(v.x,0); Near(v.y,0);
+        });
+        Test("Stick rotation legacy JSON and round trip", () => {
+            var t = System.Text.Json.JsonSerializer.Deserialize<Tuning>("{}")!; Near(t.Rotation,0);
+            t = t with { Rotation = -37 };
+            var copy = System.Text.Json.JsonSerializer.Deserialize<Tuning>(System.Text.Json.JsonSerializer.Serialize(t))!;
+            Near(copy.Rotation,-37); var v = copy.Apply(.5,0);
+            Near(v.x,.5*Math.Cos(-37*Math.PI/180)); Near(v.y,.5*Math.Sin(-37*Math.PI/180));
+        });
+        Test("Stick synchronization copy both directions", () => {
+            var left = new Tuning(Center:.2, SensitivityX:.5, InvertY:true, Rotation:45);
+            var right = new Tuning(Outer:.3, SensitivityY:2);
+            var pair = new StickPair(left,right);
+            Check(StickSynchronization.Copy(pair,0) == new StickPair(left,left));
+            Check(StickSynchronization.Copy(pair,1) == new StickPair(right,right));
+            Check(pair.Left == left && pair.Right == right);
+        });
+        Test("Stick synchronization linked and independent edits", () => {
+            var left = new Tuning(Center:.2); var right = new Tuning(Rotation:90);
+            var pair = new StickPair(left,right); var next = new Tuning(InvertX:true, SensitivityY:.5);
+            Check(StickSynchronization.Edit(pair,0,next,false) == new StickPair(next,right));
+            Check(StickSynchronization.Edit(pair,1,next,false) == new StickPair(left,next));
+            Check(StickSynchronization.Edit(pair,0,next,true) == new StickPair(next,next));
+            Check(StickSynchronization.Edit(pair,1,next,true) == new StickPair(next,next));
+        });
+        Test("Smoothing bypass and reset", () => {
+            var f = new StickSmoothing();
+            Near(f.Apply((.5,0),0,4).x,.5);
+            Near(f.Apply((1,0),80,4).x,1);
+            f.Reset(); Near(f.Apply((-.5,0),80,4).x,-.5);
+        });
+        Test("Smoothing time consistency and independent state", () => {
+            var a = new StickSmoothing(); var b = new StickSmoothing();
+            a.Apply((0,0),50,4); b.Apply((0,0),50,4);
+            var v = a.Apply((1,0),50,8);
+            b.Apply((1,0),50,4); var w = b.Apply((1,0),50,4);
+            Near(v.x,w.x); Check(v.x > 0 && v.x < 1); Near(v.y,0);
+            Near(a.Apply((0,0),50,300).x,0);
+        });
+        Test("Smoothing legacy JSON and round trip", () => {
+            var t = System.Text.Json.JsonSerializer.Deserialize<Tuning>("{}")!;
+            Near(t.Smoothing,0);
+            t = t with { Smoothing = 75 };
+            var copy = System.Text.Json.JsonSerializer.Deserialize<Tuning>(System.Text.Json.JsonSerializer.Serialize(t))!;
+            Near(copy.Smoothing,75);
+        });
+        Test("Advanced tuning full pipeline and smoothing", () => {
+            var t = new Tuning(Center:.2, Curve:2, SensitivityX:2, InvertX:true, Rotation:90, Smoothing:50);
+            var f = new StickSmoothing();
+            var neutral = t.Apply(.1,0); Near(neutral.x,0); Near(neutral.y,0);
+            f.Apply(neutral,t.Smoothing,4);
+            var target = t.Apply(.5,0); Near(target.x,0); Near(target.y,-.5);
+            var v = f.Apply(target,t.Smoothing,4);
+            Near(v.x,0); Near(v.y,-.5*(1-Math.Exp(-.2)));
+        });
+        Test("Advanced tuning linked profile round trip", () => {
+            var t = new Tuning(Center:.15, SensitivityX:1.5, SensitivityY:.75, InvertY:true, Rotation:-45, Smoothing:80);
+            var pair = StickSynchronization.Copy(new StickPair(t,new Tuning()),0);
+            var copy = System.Text.Json.JsonSerializer.Deserialize<StickPair>(System.Text.Json.JsonSerializer.Serialize(pair))!;
+            Check(copy.Left == t && copy.Right == t);
+            var independent = StickSynchronization.Edit(copy,1,new Tuning(),false);
+            Check(independent.Left == t && independent.Right == new Tuning());
+        });
+        Test("Advanced tuning neutral legacy and filter isolation", () => {
+            var t = System.Text.Json.JsonSerializer.Deserialize<Tuning>("{}")!;
+            var a = new StickSmoothing(); var b = new StickSmoothing();
+            var v = t.Apply(.4,-.3); Near(v.x,.4); Near(v.y,-.3);
+            a.Apply((0,0),80,4); b.Apply((1,0),80,4);
+            Check(a.Apply((1,0),80,4).x < 1); Near(b.Apply((1,0),80,4).x,1);
+            a.Reset(); Near(a.Apply((-.5,0),80,4).x,-.5);
+            Near(b.Apply((.2,0),0,4).x,.2);
+        });
         lines.Add($"Result: {lines.Count-failed}/{lines.Count} passed");
         lines.Add("Synthetic reports only; no physical HID, HidHide or virtual driver validation.");
         File.WriteAllLines("self-test.log",lines);
