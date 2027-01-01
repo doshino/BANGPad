@@ -1,25 +1,24 @@
-[![Download BANGPad](https://img.shields.io/badge/DOWNLOAD-BANGPad%20Beta%200.3.0-FF3333?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Doshino/BANGPad/releases/download/v0.3.0-beta/BANGPad-v0.3.0-beta-win-x64.zip)
+<p align="center">
+  <img src="Assets/BANGPad.png" width="160" alt="BANGPad logo">
+</p>
 
-<p align="center"><img src="docs/images/logo.png" width="160" alt="BANGPad logo"></p>
+<h1 align="center">BANGPad</h1>
 
-# BANGPad
+<p align="center">Advanced controller customization and low-latency virtual controller software for Windows.</p>
 
-Formerly known as StickLab X.
+<p align="center">
+  <a href="https://github.com/doshino/BANGPad/releases/download/v0.3.0-beta/BANGPad-v0.3.0-beta-win-x64.zip"><img src="https://img.shields.io/badge/DOWNLOAD-BANGPad%20Beta%200.3.0-FF3333?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Download BANGPad 0.3.0 Beta"></a>
+</p>
 
-Advanced controller deadzone customization and low-latency
-virtual controller software for Windows.
-
-![Version](https://img.shields.io/badge/version-0.3.0--beta-red)
-![Platform](https://img.shields.io/badge/platform-Windows-blue)
-![Language](https://img.shields.io/badge/language-C%23-512BD4)
-![Framework](https://img.shields.io/badge/.NET-10-512BD4)
-![Status](https://img.shields.io/badge/status-Active%20Development-green)
-
-[Download BANGPad 0.3.0 Beta](https://github.com/Doshino/BANGPad/releases/tag/v0.3.0-beta) · [Join the Discord community](https://discord.gg/My2Dyr3SbV)
+<p align="center">
+  <img src="https://img.shields.io/badge/platform-Windows%20x64-blue" alt="Windows x64">
+  <img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10">
+  <a href="https://discord.gg/My2Dyr3SbV"><img src="https://img.shields.io/badge/Discord-Community-5865F2?logo=discord&amp;logoColor=white" alt="Discord community"></a>
+</p>
 
 ## Overview
 
-BANGPad is a controller input customization tool designed
+BANGPad (formerly StickLab X) is a controller input customization tool designed
 for players who demand greater precision, flexibility,
 and minimal processing overhead.
 
@@ -360,7 +359,7 @@ History is bounded in memory and CSV files are written only on demand.
 Clone the repository:
 
 ```powershell
-git clone https://github.com/Doshino/BANGPad.git
+git clone https://github.com/doshino/BANGPad.git
 cd BANGPad
 ```
 
@@ -583,13 +582,12 @@ BANGPad/
 | Alpha 0.0.12 | Interactive response curve editor and precomputed LUT |
 | Alpha 0.0.13 | Performance history, session analytics, and CSV export |
 | Beta 0.1.0 | BANGPad rebranding, red and black theme, application icon, and settings migration |
-
 | Beta 0.2.0 | Bluetooth, XInput, experimental PS5 and generic HID support |
 | Beta 0.3.0 | Integrated UI, Shape Studio, advanced profiles, controller management, settings and themes |
 
 ## Development Status
 
-The 0.3.0 development build Alpha 6 passed 35/35 local functional checks; HF1 passed 12/12 additional checks with zero build warnings or errors. The portable beta passed 12/12 local functional checks. No new controlled timing benchmark was recorded.
+The 0.3.0 development build Alpha 6 passed 35/35 local functional checks; HF1 passed 12/12 additional checks with zero build warnings or errors. The portable beta passed 12/12 local functional checks, and the extracted release ZIP passed 8/8 checks. No new controlled timing benchmark was recorded.
 
 BANGPad 0.2.0 Beta is based on Alpha 5, which passed 15/15 functional checks and 15/15 simulated report tests. Flydigi Direwolf 2 passed 24/24 functional checks in Alpha 3.2. Other new devices remain experimental. No new controlled latency benchmark or clean-machine test has been recorded.
 
@@ -641,7 +639,7 @@ respective licenses and distribution terms.
 
 ## Author
 
-Developed by [Doshino](https://github.com/Doshino).
+Developed by [Doshino](https://github.com/doshino).
 
 ---
 
@@ -650,4 +648,3 @@ Developed by [Doshino](https://github.com/Doshino).
 ## Community
 
 Join the [BANGPad Discord server](https://discord.gg/My2Dyr3SbV) to share feedback, report controller compatibility issues, and discuss presets. When reporting an issue, include the BANGPad version, controller model, connection type, and reproduction steps.
-
