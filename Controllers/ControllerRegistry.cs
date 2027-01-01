@@ -7,6 +7,12 @@ public static class ControllerRegistry
     static readonly IControllerAdapter[] adapters =
     {
         new XInputAdapter(),
+        new XInputAdapter("02d1", "Xbox One (experimental)"),
+        new XInputAdapter("02dd", "Xbox One (2015) (experimental)"),
+        new XInputAdapter("02ea", "Xbox One S (experimental)"),
+        new XInputAdapter("02e3", "Xbox Elite (experimental)"),
+        new XInputAdapter("0b00", "Xbox Elite Series 2 (experimental)"),
+        new XInputAdapter("0b12", "Xbox Series X/S (experimental)"),
         new DualShock3Adapter(true),
         new DualShock3Adapter(),
         new DualSenseAdapter(false, false),

@@ -184,7 +184,7 @@ public class MainWindow : Window
         var panel=new StackPanel{Margin=new Thickness(24)};
         var hero=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};hero.Children.Add(AppTheme.Logo(88));
         var title=Text("BANGPad",30,AccentColor,true);title.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(title);
-        var version=Text("0.4.0 Alpha 2.2",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
+        var version=Text("0.4.0 Alpha 2.3",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
         var info=new StackPanel();info.Children.Add(Text("Precision without compromise",19,TextColor,true));info.Children.Add(new TextBlock{Text="Controller customization, directional deadzones, calibration, response curves and virtual output.",Foreground=MutedColor,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,12)});info.Children.Add(Text("Developed by Doshino  •  HIDMaestro & HidHide",13,MutedColor));
         panel.Children.Add(new Border{Child=info,Background=RGB("#191919"),BorderBrush=RGB("#383838"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(18),Margin=new Thickness(0,18,0,12)});
         var links=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};links.Children.Add(AppTheme.ActionButton("↗  GitHub",()=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad"){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(ex.Message);}}));links.Children.Add(AppTheme.ActionButton("♧  Community / Discord",OpenCommunity));panel.Children.Add(links);ShowAux("About BANGPad",panel,620,490);
@@ -362,7 +362,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.4.0 Alpha 2.2";
+        Title = "BANGPad - 0.4.0 Alpha 2.3";
         UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
@@ -803,7 +803,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "0.4.0 ALPHA 2.2",
+            "0.4.0 ALPHA 2.3",
             11,
             MutedColor
         );

@@ -137,6 +137,31 @@ public static class ControllerSelfTests
             wireless.WritePayload(half,payload,wireless.DecodeReport(half));
             Check(BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(12)) == 103*257);
         });
+        Test("Experimental Xbox USB identification and shared payload",()=>{
+            var models = new (string Pid, string Name)[] {
+                ("02d1", "Xbox One"),
+                ("02dd", "Xbox One (2015)"),
+                ("02ea", "Xbox One S"),
+                ("02e3", "Xbox Elite"),
+                ("0b00", "Xbox Elite Series 2"),
+                ("0b12", "Xbox Series X/S"),
+            };
+            foreach (var model in models) {
+                var path = $@"\\?\hid#vid_045e&pid_{model.Pid}&ig_00#test";
+                var adapter = ControllerRegistry.Find(path);
+                Check(adapter is XInputAdapter && adapter.Model.StartsWith(model.Name, StringComparison.Ordinal));
+                var report = new byte[12]; report[2]=87; report[3]=103;
+                BinaryPrimitives.WriteUInt16LittleEndian(report,0x1009);
+                BinaryPrimitives.WriteInt16LittleEndian(report.AsSpan(4),short.MinValue);
+                Check(adapter!.IsValidReport(report,12) && !adapter.IsValidReport(report,11));
+                var state=adapter.DecodeReport(report); Near(state.X,-1);
+                var actual=new byte[18]; var expected=new byte[18];
+                adapter.WritePayload(report,actual,state); xbox.WritePayload(report,expected,state);
+                Check(actual.AsSpan().SequenceEqual(expected));
+                Check(!adapter.Matches(path.Replace("&ig_00", "")));
+                Check(!adapter.Matches(path.Replace("045e", "054c")));
+            }
+        });
         lines.Add($"Result: {lines.Count-failed}/{lines.Count} passed");
         lines.Add("Synthetic reports only; no physical HID, HidHide or virtual driver validation.");
         File.WriteAllLines("self-test.log",lines);

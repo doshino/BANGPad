@@ -9,12 +9,19 @@ namespace StickLab;
 
 public sealed class XInputAdapter : IControllerAdapter
 {
-    public string Model => "Xbox 360 compatible";
+    readonly string? productId;
+    readonly string model;
+    public XInputAdapter(string? productId = null, string model = "Xbox 360 compatible")
+    {
+        this.productId = productId ?? "028e";
+        this.model = model;
+    }
+    public string Model => model;
     public string Profile => "xbox-360-wired";
     public string Connection => "XInput / USB";
     public int ReportLength => 12;
     public int PayloadLength => 18;
-    public bool Matches(string path) => path.Contains("vid_045e&pid_028e&ig_", StringComparison.OrdinalIgnoreCase);
+    public bool Matches(string path) => path.Contains($"vid_045e&pid_{productId}&ig_", StringComparison.OrdinalIgnoreCase);
     public IControllerInput OpenInput(string path) => new XInputReader(path);
     public bool IsValidReport(byte[] report, int count) => count == 12;
     static double Axis(short v) => v < 0 ? v / 32768.0 : v / 32767.0;
