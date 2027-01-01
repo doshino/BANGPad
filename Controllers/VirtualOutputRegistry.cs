@@ -21,6 +21,11 @@ public static class VirtualOutputRegistry
     public static string[] MainOptions => new[] { Auto, DS4, Xbox, DS5, Other };
     public static bool IsAvailable(string choice, string profile) => choice is Auto or Xbox or DS4 or DS5 or DS3 or Edge or XboxOne or XboxOneS or XboxSeries or XboxElite or SwitchPro or Stadia or F310;
     public static string Normalize(string? choice, string profile) => choice != null && IsAvailable(choice, profile) ? choice : Auto;
+    public static string? CompatibilityNote(string choice) => choice switch {
+        SwitchPro => "Validated with Steam Input. Windows joy.cpl may display incorrect inputs.",
+        XboxOne or XboxOneS or XboxSeries or XboxElite => "Validated in Steam. Windows may display a different device name; compatibility outside Steam is not fully verified.",
+        _ => null
+    };
     public static string Resolve(string choice, string native) => choice switch {
         Xbox => "xbox-360-wired", DS4 => "dualshock-4-v2", DS5 => "dualsense", DS3 => "dualshock-3", Edge => "dualsense-edge", XboxOne => "xbox-one-original", XboxOneS => "xbox-one-s", XboxSeries => "xbox-series-xs", XboxElite => "xbox-elite-v2", SwitchPro => "switch-pro-usb", Stadia => "stadia-controller-usb", F310 => "logitech-f310", _ => native
     };

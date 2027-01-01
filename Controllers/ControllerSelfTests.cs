@@ -210,6 +210,32 @@ public static class ControllerSelfTests
                 Check(VirtualOutputRegistry.IsAvailable(choice,"dualshock-4-v2"));
             }
         });
+        Test("Final output registry integration", () => {
+            var choices = new HashSet<string>(StringComparer.Ordinal);
+            var profiles = new HashSet<string>(StringComparer.Ordinal);
+            var neutral = new UniversalControllerState(new ControllerState(0,0,0,0),8,0,0,0,0);
+            foreach (var choice in VirtualOutputRegistry.MainOptions) Check(choices.Add(choice));
+            foreach (var choice in VirtualOutputRegistry.AdvancedOptions) Check(choices.Add(choice));
+            Check(choices.Count == 14);
+            foreach (var choice in choices) {
+                if (choice == VirtualOutputRegistry.Other || choice == VirtualOutputRegistry.Auto) continue;
+                Check(VirtualOutputRegistry.IsAvailable(choice,"dualshock-4-v2"));
+                var target = VirtualOutputRegistry.Resolve(choice,"dualshock-4-v2");
+                Check(profiles.Add(target));
+                var buffer = new byte[UniversalOutputEncoder.Length(target)];
+                UniversalOutputEncoder.Encode(neutral,target,buffer);
+                var expected = (byte[])buffer.Clone();
+                Array.Fill(buffer,(byte)255);
+                UniversalOutputEncoder.Encode(neutral,target,buffer);
+                Check(buffer.AsSpan().SequenceEqual(expected));
+                Check(VirtualOutputRegistry.Resolve(choice,"xbox-360-wired") == target);
+            }
+            Check(profiles.Count == 12);
+            Check(VirtualOutputRegistry.Normalize(null,"dualsense") == VirtualOutputRegistry.Auto);
+            Check(VirtualOutputRegistry.Normalize("invalid","dualsense") == VirtualOutputRegistry.Auto);
+            Check(VirtualOutputRegistry.Normalize(VirtualOutputRegistry.Other,"dualsense") == VirtualOutputRegistry.Auto);
+            foreach (var native in profiles) Check(VirtualOutputRegistry.Resolve(VirtualOutputRegistry.Auto,native) == native);
+        });
         lines.Add($"Result: {lines.Count-failed}/{lines.Count} passed");
         lines.Add("Synthetic reports only; no physical HID, HidHide or virtual driver validation.");
         File.WriteAllLines("self-test.log",lines);
