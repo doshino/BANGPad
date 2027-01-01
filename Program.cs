@@ -79,7 +79,33 @@ public class MainWindow : Window
     Button sessionButton = null!, outputButton = null!, outputTypeButton = null!;
     VirtualOutput? virtualOutput => sessions.Selected is { } selected && outputs.TryGetValue(selected,out var output) ? output : null;
     readonly ContentControl pageHost = new();
-    readonly ContentControl tuningHost = new();
+    readonly ContentControl tuningHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+    readonly List<Button> tuningTabs = new();
+    UniformGrid? stickTabs;
+    TextBlock? tuningModeTitle;
+    Button? precisionModeButton, triggerModeButton;
+    TriggerPage? embeddedTriggers;
+    readonly Dictionary<int, Button> rotationButtons = new();
+    void SetTuningContent(UIElement content, int tab)
+    {
+        if (embeddedTriggers != null && !ReferenceEquals(content, embeddedTriggers)) { embeddedTriggers.Dispose(); embeddedTriggers = null; }
+        bool triggers = content is TriggerPage;
+        if (stickTabs != null) stickTabs.Visibility = triggers ? Visibility.Collapsed : Visibility.Visible;
+        if (tuningModeTitle != null) tuningModeTitle.Text = triggers ? "TRIGGER TUNING" : "PRECISION TUNING";
+        if (precisionModeButton != null && triggerModeButton != null) {
+            precisionModeButton.Background = triggers ? ControlColor : SelectedColor;
+            precisionModeButton.BorderBrush = triggers ? BorderColor : AccentColor;
+            triggerModeButton.Background = triggers ? SelectedColor : ControlColor;
+            triggerModeButton.BorderBrush = triggers ? AccentColor : BorderColor;
+        }
+        tuningHost.Content = content;
+        if (content is ScrollViewer scroll) scroll.ScrollToTop();
+        for (int i = 0; i < tuningTabs.Count; i++)
+        {
+            tuningTabs[i].Background = i == tab ? SelectedColor : ControlColor;
+            tuningTabs[i].BorderBrush = i == tab ? AccentColor : BorderColor;
+        }
+    }
     Grid dashboard = null!;
     StackPanel dashboardSelectors = null!;
     string dashboardSelectorKey = "";
@@ -203,27 +229,44 @@ public class MainWindow : Window
     int trailStick=-1;
     void OpenSettings()=>ShowAux("BANGPad - Settings",new SettingsPage(settings,ApplySettings),940,690);
     async Task ApplySettings(AppSettings next){if(next.StartWithWindows!=settings.StartWithWindows)await AppSettings.Startup(next.StartWithWindows);next.Save();settings=next;AppTheme.Apply(settings);if(Content is FrameworkElement root)AppTheme.ScaleRoot(root);Topmost=settings.AlwaysOnTop;if(!settings.AutoReconnect)reconnectWanted=false;if(!settings.RememberController){rememberedPath=null;try{File.Delete(ControllerPreferencePath);}catch{}}}
-    void RestoreTray(){Show();WindowState=WindowState.Normal;Activate();if(tray!=null)tray.Visible=false;}
-    void HideTray(){if(tray==null)return;tray.Visible=true;Hide();if(settings.Notifications)tray.ShowBalloonTip(1500,"BANGPad","Running in the background",System.Windows.Forms.ToolTipIcon.Info);}
-    void InitTray(){tray=new System.Windows.Forms.NotifyIcon{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??System.Drawing.SystemIcons.Application,Text="BANGPad"};var menu=new System.Windows.Forms.ContextMenuStrip();menu.Items.Add("Open BANGPad",null,(_,_)=>Dispatcher.Invoke(RestoreTray));menu.Items.Add("Exit",null,(_,_)=>Dispatcher.Invoke(()=>{exitRequested=true;Close();}));tray.ContextMenuStrip=menu;tray.DoubleClick+=(_,_)=>Dispatcher.Invoke(RestoreTray);}
+    void RestoreTray(){if(closingApp)return;Show();WindowState=WindowState.Normal;Activate();if(tray!=null)tray.Visible=false;}
+    void HideTray(){if(closingApp||tray==null)return;tray.Visible=true;Hide();if(settings.Notifications)tray.ShowBalloonTip(1500,"BANGPad","Running in the background",System.Windows.Forms.ToolTipIcon.Info);}
+    void InitTray(){tray=new System.Windows.Forms.NotifyIcon{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??System.Drawing.SystemIcons.Application,Text="BANGPad"};var menu=new System.Windows.Forms.ContextMenuStrip();menu.Items.Add("Open BANGPad",null,(_,_)=>Dispatcher.Invoke(RestoreTray));menu.Items.Add("Exit",null,(_,_)=>Dispatcher.Invoke(()=>{if(closingApp)return;exitRequested=true;Close();}));tray.ContextMenuStrip=menu;tray.DoubleClick+=(_,_)=>Dispatcher.Invoke(RestoreTray);}
     void SaveBounds(){if(!settings.RememberWindow)return;var b=RestoreBounds;if(b.IsEmpty||!double.IsFinite(b.X)||!double.IsFinite(b.Y)||b.Width<MinWidth||b.Height<MinHeight)return;try{settings=settings with{X=b.X,Y=b.Y,Width=b.Width,Height=b.Height};settings.Save();}catch{}}
     async Task CheckRelease(){try{using var http=new System.Net.Http.HttpClient{Timeout=TimeSpan.FromSeconds(8)};http.DefaultRequestHeaders.UserAgent.ParseAdd("BANGPad/0.3.0");using var doc=JsonDocument.Parse(await http.GetStringAsync("https://api.github.com/repos/Doshino/BANGPad/releases/latest"));var tag=doc.RootElement.GetProperty("tag_name").GetString()??"";if(Version.TryParse(tag.TrimStart('v').Split('-')[0],out var v)&&v>new Version(0,3,0)&&!closingApp&&settings.CheckUpdates)MessageBox.Show("New release available: "+tag+"\nhttps://github.com/Doshino/BANGPad/releases","BANGPad");}catch{}}
     void OpenAbout() {
         var panel=new StackPanel{Margin=new Thickness(24)};
         var hero=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};hero.Children.Add(AppTheme.Logo(88));
         var title=Text("BANGPad",30,AccentColor,true);title.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(title);
-        var version=Text("0.4.0 Alpha 3.6",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
+        var version=Text("0.4.0 Alpha 4.7 HF1",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
         var info=new StackPanel();info.Children.Add(Text("Precision without compromise",19,TextColor,true));info.Children.Add(new TextBlock{Text="Controller customization, directional deadzones, calibration, response curves and virtual output.",Foreground=MutedColor,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,12)});info.Children.Add(Text("Developed by Doshino  •  HIDMaestro & HidHide",13,MutedColor));
         panel.Children.Add(new Border{Child=info,Background=RGB("#191919"),BorderBrush=RGB("#383838"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(18),Margin=new Thickness(0,18,0,12)});
         var links=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};links.Children.Add(AppTheme.ActionButton("↗  GitHub",()=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad"){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(ex.Message);}}));links.Children.Add(AppTheme.ActionButton("♧  Community / Discord",OpenCommunity));panel.Children.Add(links);ShowAux("About BANGPad",panel,620,490);
     }
     void CloseTuning() { CloseCurve(); var close=leaveTuning; leaveTuning=null; close?.Invoke(); }
     Action? leaveTuning;
-    void OpenCleanup() { CloseTuning(); if(!bridge.PhysicalConnected) { tuningHost.Content=stickScroll; MessageBox.Show("Connect a controller first."); return; } var panel=new CalibrationWindow(bridge, SaveSelectedCalibration); leaveTuning=panel.Dispose; tuningHost.Content=Scroll(panel); }
+    void OpenCleanup() { CloseTuning(); if(!bridge.PhysicalConnected) { SetTuningContent(stickScroll, 0); MessageBox.Show("Connect a controller first."); return; } var panel=new CalibrationWindow(bridge, SaveSelectedCalibration); leaveTuning=panel.Dispose; SetTuningContent(panel, 3); }
 
     void CloseCurve() { var close = leaveCurve; leaveCurve = null; close?.Invoke(); }
+    UIElement TuningNavigation()
+    {
+        var row=new UniformGrid { Columns=2, Margin=new Thickness(0,4,0,8) };
+        precisionModeButton=MakeButton("Precision Tuning", () => { if(embeddedTriggers != null) { CloseTuning(); SetTuningContent(stickScroll, 0); } });
+        triggerModeButton=MakeButton("Trigger Tuning", OpenTriggers);
+        foreach(var button in new[]{precisionModeButton,triggerModeButton}) { button.FontWeight=FontWeights.SemiBold; button.Padding=new Thickness(5,6,5,6); button.MinHeight=34; row.Children.Add(button); }
+        return row;
+    }
+    void OpenTriggers()
+    {
+        if (!ReferenceEquals(pageHost.Content, dashboard)) ShowDashboard();
+        SetMenu(false);
+        if (embeddedTriggers != null) return;
+        CloseTuning();
+        embeddedTriggers = new TriggerPage(() => bridge, TextColor, MutedColor, AccentColor, PanelColor, BorderColor, (i,t) => { bridge.SetTunings(TriggerSynchronization.Edit(bridge.Tunings,i,t,linkTriggers)); RefreshProfileStatus(); }, () => HistoryStep(false), () => HistoryStep(true), SelectedColor, ControlColor, () => linkTriggers, source => { bridge.SetTunings(TriggerSynchronization.Copy(bridge.Tunings,source)); RefreshProfileStatus(); }, source => { linkTriggers = !linkTriggers; if(linkTriggers) { bridge.SetTunings(TriggerSynchronization.Copy(bridge.Tunings,source)); RefreshProfileStatus(); } });
+        SetTuningContent(embeddedTriggers, -1);
+    }
     void ShowDashboard() { LeavePage(); pageHost.Content = dashboard; }
-    void LeavePage() { CloseTuning(); var close = leavePage; leavePage = null; close?.Invoke(); pageHost.Content = null; if (stickTuning != null) tuningHost.Content = stickScroll; }
+    void LeavePage() { CloseTuning(); var close = leavePage; leavePage = null; close?.Invoke(); pageHost.Content = null; if (stickTuning != null) SetTuningContent(stickScroll, 0); }
     void ShowPage(UIElement page, Action? cleanup = null) { LeavePage(); pageHost.Content = page; leavePage = cleanup; SetMenu(false); }
     void TogglePower() { if(starting || stopping) return; if(sessions.Selected is { } selected) DisconnectSession(selected.Path); else Connect(); }
 
@@ -244,6 +287,7 @@ public class MainWindow : Window
     StickPair? historyPair;
     bool historyBusy;
     bool linkSticks;
+    bool linkTriggers;
     Button? linkSticksButton;
     void SetStickTuning(int stick, Tuning tuning)
     {
@@ -272,7 +316,7 @@ public class MainWindow : Window
     void HistoryStep(bool redo) {
         CloseTuning(); var from=redo?redoHistory:undoHistory; var to=redo?undoHistory:redoHistory;
         if(from.Count==0)return; historyBusy=true;
-        try { to.Add(bridge.Tunings); var next=from[^1]; from.RemoveAt(from.Count-1); bridge.SetTunings(next); if (next.Left != next.Right) linkSticks = false; Load(); RefreshProfileStatus(); }
+        try { to.Add(bridge.Tunings); var next=from[^1]; from.RemoveAt(from.Count-1); bridge.SetTunings(next); if (next.Left != next.Right) linkSticks = false; if(next.LeftTrigger != next.RightTrigger) linkTriggers = false; Load(); RefreshProfileStatus(); }
         finally { historyBusy=false; }
     }
     void RefreshQuickProfiles() {
@@ -371,7 +415,7 @@ public class MainWindow : Window
     readonly Dictionary<string, Button> outerButtons = new();
     readonly Dictionary<string, Button> innerButtons = new();
 
-    readonly Dictionary<string, StackPanel> sliderRows = new();
+    readonly Dictionary<string, Grid> sliderRows = new();
 
     Button leftStickButton = null!;
     Button rightStickButton = null!;
@@ -409,7 +453,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.4.0 Alpha 3.6";
+        Title = "BANGPad - 0.4.0 Alpha 4.7 HF1";
         UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
@@ -462,8 +506,13 @@ public class MainWindow : Window
             await sessions.StopAllAsync();
             outputs.Clear();
             configurations.Clear();
-            shutdownComplete=true;
-            Close();
+            // Always defer the final Close until the original Closing event has returned.
+            // StopAllAsync can complete synchronously (for example, with no sessions).
+            Dispatcher.BeginInvoke(DispatcherPriority.Normal, new Action(() =>
+            {
+                shutdownComplete = true;
+                Close();
+            }));
         };
     }
 
@@ -731,9 +780,9 @@ public class MainWindow : Window
             Background = ControlColor,
             CornerRadius = new CornerRadius(5),
 
-            Padding = new Thickness(12, 9, 12, 9),
+            Padding = new Thickness(9, 5, 9, 5),
 
-            Margin = new Thickness(0, 15, 0, 10),
+            Margin = new Thickness(0, 8, 0, 4),
 
             Child = Text(title, 13, TextColor, true)
         });
@@ -741,7 +790,7 @@ public class MainWindow : Window
 
     ScrollViewer Scroll(UIElement content)
     {
-        return new ScrollViewer
+        var viewer = new ScrollViewer
         {
             Content = content,
 
@@ -751,6 +800,24 @@ public class MainWindow : Window
             HorizontalScrollBarVisibility =
                 ScrollBarVisibility.Disabled
         };
+        const string scrollStyle = """
+        <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="{x:Type ScrollBar}">
+          <Setter Property="Width" Value="6"/>
+          <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="{x:Type ScrollBar}">
+              <Border Background="#202020" CornerRadius="4" Padding="1">
+                <Track x:Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}" ViewportSize="{TemplateBinding ViewportSize}" Value="{Binding Value, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                  <Track.DecreaseRepeatButton><RepeatButton Command="{x:Static ScrollBar.PageUpCommand}" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
+                  <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border x:Name="grip" Background="#777777" CornerRadius="3"/><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="grip" Property="Background" Value="#FF3333"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="grip" Property="Background" Value="#FF3333"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+                  <Track.IncreaseRepeatButton><RepeatButton Command="{x:Static ScrollBar.PageDownCommand}" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>
+                </Track>
+              </Border>
+            </ControlTemplate>
+          </Setter.Value></Setter>
+        </Style>
+        """;
+        viewer.Resources[typeof(ScrollBar)] = (Style)XamlReader.Parse(AppTheme.Markup(scrollStyle));
+        return viewer;
     }
 
     // ==========================================
@@ -854,7 +921,7 @@ public class MainWindow : Window
         // FOOTER: metrics and calibration left, profile right, version below.
         var footer = new DockPanel { Margin = new Thickness(4,8,4,0) };
         DockPanel.SetDock(footer,Dock.Bottom); root.Children.Add(footer);
-        var version = Text("0.4.0 ALPHA 3.6",11,MutedColor);
+        var version = Text("0.4.0 ALPHA 4.7 HF1",11,MutedColor);
         version.HorizontalAlignment = HorizontalAlignment.Right;
         DockPanel.SetDock(version,Dock.Bottom); footer.Children.Add(version);
         var footerRight = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
@@ -891,7 +958,7 @@ public class MainWindow : Window
         columns.ColumnDefinitions.Add(
             new ColumnDefinition
             {
-                Width = new GridLength(185)
+                Width = new GridLength(165)
             }
         );
 
@@ -920,6 +987,7 @@ public class MainWindow : Window
         void Nav(string label, Action action) { menu.Children.Add(FlatMenuButton(label,()=>{SetMenu(false);action();})); }
         Nav("⌂   Dashboard",ShowDashboard); Nav("▤   Presets / Profiles",LoadProfile);
         Nav("◇   Controller", OpenControllers);
+        Nav("◉   Triggers", OpenTriggers);
         Nav("◎   Calibration",OpenCalibration); Nav("∿   Performance",OpenPerformance); Nav("⚙   Settings",OpenSettings); Nav("♧   Community",OpenCommunity); Nav("ⓘ   About",OpenAbout);
         PreviewKeyDown += (_,e)=>{if(menuOpen && e.Key==System.Windows.Input.Key.Escape){SetMenu(false);e.Handled=true;}};
 
@@ -928,7 +996,7 @@ public class MainWindow : Window
         // LEFT PANEL
         // ======================================
 
-        var visualPanel = new StackPanel();
+        var visualPanel = new DockPanel();
 
         var visualTitle = Text(
             "DEADZONE VISUALIZER",
@@ -940,7 +1008,7 @@ public class MainWindow : Window
         visualTitle.HorizontalAlignment =
             HorizontalAlignment.Center;
 
-        visualPanel.Children.Add(visualTitle);
+        DockPanel.SetDock(visualTitle, Dock.Top); visualPanel.Children.Add(visualTitle);
 
         var stickButtons = new UniformGrid
         {
@@ -961,7 +1029,7 @@ public class MainWindow : Window
         stickButtons.Children.Add(leftStickButton);
         stickButtons.Children.Add(rightStickButton);
 
-        visualPanel.Children.Add(stickButtons);
+        DockPanel.SetDock(stickButtons, Dock.Top); visualPanel.Children.Add(stickButtons);
 
         plot.Children.Add(geometryLayer);
         plot.Children.Add(trail);
@@ -980,12 +1048,11 @@ public class MainWindow : Window
             Child = new Viewbox
             {
                 Stretch = Stretch.Uniform,
-                MaxHeight = 470,
                 Child = plot
             }
         };
 
-        visualPanel.Children.Add(plotContainer);
+
 
         var inputGrid = new UniformGrid
         {
@@ -1018,9 +1085,10 @@ public class MainWindow : Window
         inputGrid.Children.Add(rawPanel);
         inputGrid.Children.Add(outPanel);
 
-        visualPanel.Children.Add(inputGrid);
+        DockPanel.SetDock(inputGrid, Dock.Bottom); visualPanel.Children.Add(inputGrid);
+        visualPanel.Children.Add(plotContainer);
 
-        var visualCard = Card(Scroll(visualPanel));
+        var visualCard = Card(visualPanel);
 
         Grid.SetColumn(visualCard, 0);
 
@@ -1098,7 +1166,8 @@ public class MainWindow : Window
         // RIGHT PANEL - PRECISION TUNING
         // ======================================
 
-        var tuningPanel = new StackPanel();
+        var tuningLayout = new DockPanel();
+        StackPanel tuningPanel;
 
         var tuningTitle = Text(
             "PRECISION TUNING",
@@ -1110,24 +1179,30 @@ public class MainWindow : Window
         tuningTitle.HorizontalAlignment =
             HorizontalAlignment.Center;
 
-        tuningPanel.Children.Add(tuningTitle);
+        DockPanel.SetDock(tuningTitle, Dock.Top);
+        tuningLayout.Children.Add(tuningTitle);
+        tuningModeTitle = tuningTitle;
+        var tuningNavigation=TuningNavigation(); DockPanel.SetDock(tuningNavigation,Dock.Top); tuningLayout.Children.Add(tuningNavigation);
 
         var tabs = new UniformGrid { Columns = 4, Margin = new Thickness(0, 10, 0, 0) };
-        tuningPanel.Children.Add(tabs);
-        tabs.Children.Add(MakeButton("Stick Tuning", () => { CloseTuning(); tuningHost.Content = stickScroll; }));
-        tabs.Children.Add(MakeButton("Advanced", () => { CloseTuning(); tuningHost.Content = advancedScroll; }));
+        stickTabs = tabs;
+        DockPanel.SetDock(tabs, Dock.Top);
+        tuningLayout.Children.Add(tabs);
+        tabs.Children.Add(MakeButton("Stick Tuning", () => { CloseTuning(); SetTuningContent(stickScroll, 0); }));
+        tabs.Children.Add(MakeButton("Advanced", () => { CloseTuning(); SetTuningContent(advancedScroll, 1); }));
         tabs.Children.Add(MakeButton("Response Curve", EditCurve));
         tabs.Children.Add(MakeButton("Stick Clean-up", OpenCleanup));
         foreach(Button tab in tabs.Children) {
+            tuningTabs.Add(tab);
             string label=tab.Content?.ToString() ?? "";
             tab.FontSize=14; tab.FontWeight=FontWeights.SemiBold;
-            tab.Padding=new Thickness(5,10,5,10); tab.Margin=new Thickness(2); tab.MinHeight=42;
+            tab.Padding=new Thickness(5,6,5,6); tab.Margin=new Thickness(2); tab.MinHeight=34;
             tab.HorizontalContentAlignment=HorizontalAlignment.Stretch;
             tab.Content=new Viewbox { Stretch=Stretch.Uniform, StretchDirection=StretchDirection.DownOnly, Child=new TextBlock { Text=label, FontSize=14, FontWeight=FontWeights.SemiBold, TextWrapping=TextWrapping.NoWrap, TextAlignment=TextAlignment.Center } };
             tab.ToolTip=label;
             System.Windows.Automation.AutomationProperties.SetName(tab,label);
         }
-        tuningPanel.Children.Add(tuningHost);
+        tuningLayout.Children.Add(tuningHost);
         stickTuning = new StackPanel(); advancedTuning = new StackPanel();
         tuningPanel = stickTuning;
         Heading(tuningPanel, "Directional Deadzones");
@@ -1202,7 +1277,7 @@ public class MainWindow : Window
 
         var innerGrid = new UniformGrid
         {
-            Columns = 3
+            Columns = 5
         };
 
         AddInnerShape(
@@ -1272,7 +1347,7 @@ public class MainWindow : Window
         linkSticksButton = MakeButton("Link Sticks: OFF", ToggleStickLink);
         linkSticksButton.ToolTip = "Link both sticks using the currently selected stick. Calibration stays independent.";
         tuningPanel.Children.Add(linkSticksButton);
-        Heading(tuningPanel, "Response Curve");
+        Heading(tuningPanel, "Response Exponent");
 
         AddSlider(
             tuningPanel,
@@ -1283,7 +1358,7 @@ public class MainWindow : Window
         );
 
         tuningPanel.Children.Add(curveStatus);
-        tuningPanel.Children.Add(MakeButton("Edit Response Curve", EditCurve));
+        
 
         Heading(tuningPanel, "Axis Sensitivity");
         AddSlider(tuningPanel, "SensitivityX", "Horizontal (X) %", 0, 200);
@@ -1314,6 +1389,7 @@ public class MainWindow : Window
             preset.Padding = new Thickness(2, 5, 2, 5);
             Grid.SetColumn(preset, column);
             rotationPresets.Children.Add(preset);
+            rotationButtons[angle] = preset;
         }
         tuningPanel.Children.Add(rotationPresets);
         tuningPanel.Children.Add(MakeButton("Reset Rotation", () => sliders["Rotation"].Value = 0));
@@ -1336,9 +1412,14 @@ public class MainWindow : Window
             MakeButton("Reset Settings", ResetSettings)
         );
 
+        foreach (var panel in new[] { stickTuning, advancedTuning })
+        {
+            void Compact(Panel p) { foreach (UIElement child in p.Children) { if (child is Button b) { b.Padding = new Thickness(6,4,6,4); b.Margin = new Thickness(2); } else if (child is Panel nested) Compact(nested); } }
+            Compact(panel);
+        }
         stickScroll = Scroll(stickTuning); advancedScroll = Scroll(advancedTuning);
-        tuningHost.Content = stickScroll;
-        var tuningCard = Card(Scroll((UIElement)tabs.Parent));
+        SetTuningContent(stickScroll, 0);
+        var tuningCard = Card(tuningLayout);
 
         Grid.SetColumn(tuningCard, 2);
 
@@ -1577,12 +1658,10 @@ public class MainWindow : Window
         double minimum,
         double maximum)
     {
-        var container = new StackPanel
-        {
-            Margin = new Thickness(0, 4, 0, 0)
-        };
-
-        var row = new DockPanel();
+        var container = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+        container.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(135) });
+        container.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        container.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var number = new TextBox
         {
@@ -1598,14 +1677,13 @@ public class MainWindow : Window
         };
 
         AppTheme.StyleInput(number);
-        number.Width=72;number.MinHeight=27;number.FontSize=15;number.Padding=new Thickness(3,1,3,1);number.TextAlignment=TextAlignment.Center;
-        DockPanel.SetDock(number, Dock.Right);
-
-        row.Children.Add(number);
-
-        row.Children.Add(Text(title));
-
-        container.Children.Add(row);
+        number.Width=82;number.MinHeight=27;number.FontSize=15;number.Padding=new Thickness(3,1,3,1);number.TextAlignment=TextAlignment.Center;
+        Grid.SetColumn(number, 2);
+        number.Margin = new Thickness(8,0,0,0);
+        container.Children.Add(number);
+        var sliderLabel = Text(title, 12);
+        sliderLabel.TextWrapping = TextWrapping.Wrap;
+        container.Children.Add(sliderLabel);
 
         var slider = new Slider
         {
@@ -1624,8 +1702,9 @@ public class MainWindow : Window
 
         slider.ValueChanged += (_, _) =>
         {
+            if (key == "Rotation") foreach (var entry in rotationButtons) { entry.Value.Background = entry.Key == slider.Value ? SelectedColor : ControlColor; entry.Value.BorderBrush = entry.Key == slider.Value ? AccentColor : BorderColor; }
             number.Text =
-                slider.Value.ToString((key == "Rotation" || key == "Smoothing") ? "F0" : "F3", System.Globalization.CultureInfo.InvariantCulture);
+                slider.Value.ToString((key.StartsWith("Sensitivity") || key == "Rotation" || key == "Smoothing") ? "F0" : "F3", System.Globalization.CultureInfo.InvariantCulture);
 
             Update();
         };
@@ -1634,10 +1713,12 @@ public class MainWindow : Window
             string input = number.Text.Trim().Replace(',', '.');
             if (double.TryParse(input, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) && double.IsFinite(v))
                 slider.Value = Math.Clamp(Math.Round(v, (key == "Rotation" || key == "Smoothing") ? 0 : 3), minimum, maximum);
-            number.Text = slider.Value.ToString((key == "Rotation" || key == "Smoothing") ? "F0" : "F3", System.Globalization.CultureInfo.InvariantCulture);
+            number.Text = slider.Value.ToString((key.StartsWith("Sensitivity") || key == "Rotation" || key == "Smoothing") ? "F0" : "F3", System.Globalization.CultureInfo.InvariantCulture);
         }
         number.LostKeyboardFocus += (_, _) => CommitNumber();
-        number.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { CommitNumber(); e.Handled = true; } else if (e.Key == System.Windows.Input.Key.Escape) { number.Text = slider.Value.ToString((key == "Rotation" || key == "Smoothing") ? "F0" : "F3", System.Globalization.CultureInfo.InvariantCulture); e.Handled = true; } };
+        number.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { CommitNumber(); e.Handled = true; } else if (e.Key == System.Windows.Input.Key.Escape) { number.Text = slider.Value.ToString((key.StartsWith("Sensitivity") || key == "Rotation" || key == "Smoothing") ? "F0" : "F3", System.Globalization.CultureInfo.InvariantCulture); e.Handled = true; } };
+        Grid.SetColumn(slider, 1);
+        slider.VerticalAlignment = VerticalAlignment.Center;
         container.Children.Add(slider);
 
         panel.Children.Add(container);
@@ -1705,6 +1786,7 @@ public class MainWindow : Window
 
     void RefreshButtons()
     {
+        if (sliders.TryGetValue("Rotation", out var rotation)) foreach (var entry in rotationButtons) { entry.Value.Background = entry.Key == rotation.Value ? SelectedColor : ControlColor; entry.Value.BorderBrush = entry.Key == rotation.Value ? AccentColor : BorderColor; }
         if (linkSticksButton != null)
         {
             linkSticksButton.Content = linkSticks ? "Link Sticks: ON" : "Link Sticks: OFF";
@@ -1782,6 +1864,7 @@ public class MainWindow : Window
     void SelectStick(int index)
     {
         if (selectedStick == index) return;
+        if (embeddedTriggers != null) { selectedStick = index; Load(); return; }
         bool curve = leaveCurve != null, cleanup = leaveTuning != null;
         bool advanced = ReferenceEquals(tuningHost.Content, advancedScroll);
         CloseTuning();
@@ -1789,7 +1872,7 @@ public class MainWindow : Window
         Load();
         if (curve) EditCurve();
         else if (cleanup) OpenCleanup();
-        else tuningHost.Content = advanced ? advancedScroll : stickScroll;
+        else SetTuningContent(advanced ? advancedScroll : stickScroll, advanced ? 1 : 0);
     }
 
     void Load()
@@ -1837,7 +1920,7 @@ public class MainWindow : Window
         foreach (var item in sliders)
         {
             values[item.Key].Text =
-                item.Value.Value.ToString((item.Key == "Rotation" || item.Key == "Smoothing") ? "F0" : "F3", System.Globalization.CultureInfo.InvariantCulture);
+                item.Value.Value.ToString((item.Key.StartsWith("Sensitivity") || item.Key == "Rotation" || item.Key == "Smoothing") ? "F0" : "F3", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         RefreshButtons();
@@ -1942,10 +2025,10 @@ public class MainWindow : Window
         CloseTuning();
         original = Current;
         ResponseCurveWindow? editor = null;
-        void Finish(bool apply) { leaveCurve = null; editor?.Dispose(); if (!apply) { var t = stick == 0 ? bridge.Left : bridge.Right; t = t with { CustomCurve = original.CustomCurve }; SetStickTuning(stick, t); } Load(); tuningHost.Content = stickScroll; }
+        void Finish(bool apply) { leaveCurve = null; editor?.Dispose(); if (!apply) { var t = stick == 0 ? bridge.Left : bridge.Right; t = t with { CustomCurve = original.CustomCurve }; SetStickTuning(stick, t); } Load(); SetTuningContent(stickScroll, 0); }
         editor = new ResponseCurveWindow(original, stick == 0 ? "Left Stick" : "Right Stick", Preview, () => bridge.Latest, stick == 1, Finish);
         leaveCurve = () => Finish(false);
-        tuningHost.Content = editor;
+        SetTuningContent(editor, 2);
     }
 
     void ResetSettings()
@@ -1998,6 +2081,7 @@ public class MainWindow : Window
         CloseTuning();
         if (profiles == null || !ConfirmProfileChanges()) return false;
         linkSticks = false;
+        linkTriggers = false;
         profiles.Activate(id);
         bridge.SetTunings(profiles.Active.Pair);
         undoHistory.Clear(); redoHistory.Clear(); historyPair=bridge.Tunings;
@@ -2053,6 +2137,7 @@ public class MainWindow : Window
     void RefreshSessionSelection()
     {
         linkSticks = false;
+        linkTriggers = false;
         var selected=sessions.Selected;
         if(selected!=null){var adapter=ControllerRegistry.Resolve(selected.Path);physicalModel=adapter.Model;physicalConnection=adapter.Connection;}
         historyPair=bridge.Tunings;lastGeometry=null;trail.Points.Clear();
