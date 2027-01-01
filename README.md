@@ -1,3 +1,5 @@
+[![Download BANGPad](https://img.shields.io/badge/DOWNLOAD-BANGPad%20Beta%200.3.0-FF3333?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Doshino/BANGPad/releases/download/v0.3.0-beta/BANGPad-v0.3.0-beta-win-x64.zip)
+
 <p align="center"><img src="docs/images/logo.png" width="160" alt="BANGPad logo"></p>
 
 # BANGPad
