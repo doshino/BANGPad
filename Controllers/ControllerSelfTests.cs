@@ -236,6 +236,46 @@ public static class ControllerSelfTests
             Check(VirtualOutputRegistry.Normalize(VirtualOutputRegistry.Other,"dualsense") == VirtualOutputRegistry.Auto);
             foreach (var native in profiles) Check(VirtualOutputRegistry.Resolve(VirtualOutputRegistry.Auto,native) == native);
         });
+        Test("Axis sensitivity neutral and independent", () => {
+            var t = new Tuning(); var v = t.Apply(.4, -.3); Near(v.x,.4); Near(v.y,-.3);
+            v = (t with { SensitivityX = 2, SensitivityY = .5 }).Apply(.4,-.3); Near(v.x,.8); Near(v.y,-.15);
+        });
+        Test("Axis sensitivity saturation and zero", () => {
+            var v = new Tuning(SensitivityX:2, SensitivityY:0).Apply(-.8,.8); Near(v.x,-1); Near(v.y,0);
+        });
+        Test("Axis sensitivity preserves deadzone and custom shape", () => {
+            var t = new Tuning(Center:.2, SensitivityX:2); var v=t.Apply(.1,0); Near(v.x,0); Near(v.y,0);
+            t = new Tuning(OuterShape:"Custom"); var b=t.Apply(.3,.2);
+            v=(t with { SensitivityX = .5, SensitivityY = 2 }).Apply(.3,.2);
+            Near(v.x,b.x*.5); Near(v.y,Math.Clamp(b.y*2,-1,1));
+        });
+        Test("Axis sensitivity legacy JSON and round trip", () => {
+            var t=System.Text.Json.JsonSerializer.Deserialize<Tuning>("{}")!;
+            Near(t.SensitivityX,1); Near(t.SensitivityY,1);
+            t=t with { SensitivityX=0, SensitivityY=1.5 };
+            var copy=System.Text.Json.JsonSerializer.Deserialize<Tuning>(System.Text.Json.JsonSerializer.Serialize(t))!;
+            Near(copy.SensitivityX,0); Near(copy.SensitivityY,1.5);
+        });
+        Test("Axis inversion independent and neutral", () => {
+            var t = new Tuning(); var v = t.Apply(.4,-.3); Near(v.x,.4); Near(v.y,-.3);
+            v = (t with { InvertX = true }).Apply(.4,-.3); Near(v.x,-.4); Near(v.y,-.3);
+            v = (t with { InvertY = true }).Apply(.4,-.3); Near(v.x,.4); Near(v.y,.3);
+            v = (t with { InvertX = true, InvertY = true }).Apply(.4,-.3); Near(v.x,-.4); Near(v.y,.3);
+        });
+        Test("Axis inversion sensitivity and deadzone", () => {
+            var t = new Tuning(Center:.2, SensitivityX:2, SensitivityY:.5);
+            var b = t.Apply(.6,-.4);
+            var v = (t with { InvertX = true, InvertY = true }).Apply(.6,-.4);
+            Near(v.x,-b.x); Near(v.y,-b.y);
+            v = (t with { InvertX = true }).Apply(.1,0); Near(v.x,0); Near(v.y,0);
+        });
+        Test("Axis inversion legacy JSON and round trip", () => {
+            var t = System.Text.Json.JsonSerializer.Deserialize<Tuning>("{}")!;
+            Check(!t.InvertX && !t.InvertY);
+            t = t with { InvertX = true };
+            var copy = System.Text.Json.JsonSerializer.Deserialize<Tuning>(System.Text.Json.JsonSerializer.Serialize(t))!;
+            Check(copy.InvertX && !copy.InvertY);
+        });
         lines.Add($"Result: {lines.Count-failed}/{lines.Count} passed");
         lines.Add("Synthetic reports only; no physical HID, HidHide or virtual driver validation.");
         File.WriteAllLines("self-test.log",lines);

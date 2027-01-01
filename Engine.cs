@@ -1,3 +1,4 @@
+
 using System;
 
 namespace StickLab;
@@ -15,9 +16,21 @@ public record Tuning(
     bool AdvancedY = false,
     bool AdvancedX = false,
     ResponseCurve? CustomCurve = null,
-    CustomShape? CustomBoundary = null)
+    CustomShape? CustomBoundary = null,
+    double SensitivityX = 1,
+    double SensitivityY = 1,
+    bool InvertX = false,
+    bool InvertY = false)
 {
     public (double x, double y) Apply(double x, double y)
+    {
+        var result = ApplyBase(x, y);
+        if (SensitivityX == 1 && SensitivityY == 1 && !InvertX && !InvertY) return result;
+        return (Math.Clamp(result.x * SensitivityX * (InvertX ? -1 : 1), -1, 1),
+                Math.Clamp(result.y * SensitivityY * (InvertY ? -1 : 1), -1, 1));
+    }
+
+    private (double x, double y) ApplyBase(double x, double y)
     {
         x = Math.Clamp(x, -1, 1);
         y = Math.Clamp(y, -1, 1);

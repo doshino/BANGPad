@@ -212,7 +212,7 @@ public class MainWindow : Window
         var panel=new StackPanel{Margin=new Thickness(24)};
         var hero=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};hero.Children.Add(AppTheme.Logo(88));
         var title=Text("BANGPad",30,AccentColor,true);title.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(title);
-        var version=Text("0.4.0 Alpha 2.4.5",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
+        var version=Text("0.4.0 Alpha 3.2",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
         var info=new StackPanel();info.Children.Add(Text("Precision without compromise",19,TextColor,true));info.Children.Add(new TextBlock{Text="Controller customization, directional deadzones, calibration, response curves and virtual output.",Foreground=MutedColor,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,12)});info.Children.Add(Text("Developed by Doshino  •  HIDMaestro & HidHide",13,MutedColor));
         panel.Children.Add(new Border{Child=info,Background=RGB("#191919"),BorderBrush=RGB("#383838"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(18),Margin=new Thickness(0,18,0,12)});
         var links=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};links.Children.Add(AppTheme.ActionButton("↗  GitHub",()=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad"){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(ex.Message);}}));links.Children.Add(AppTheme.ActionButton("♧  Community / Discord",OpenCommunity));panel.Children.Add(links);ShowAux("About BANGPad",panel,620,490);
@@ -360,6 +360,7 @@ public class MainWindow : Window
 
     Button advancedYButton = null!;
     Button advancedXButton = null!;
+    Button invertXButton = null!, invertYButton = null!;
 
     int selectedStick = 0;
 
@@ -390,7 +391,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.4.0 Alpha 2.4.5";
+        Title = "BANGPad - 0.4.0 Alpha 3.2";
         UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
@@ -835,7 +836,7 @@ public class MainWindow : Window
         // FOOTER: metrics and calibration left, profile right, version below.
         var footer = new DockPanel { Margin = new Thickness(4,8,4,0) };
         DockPanel.SetDock(footer,Dock.Bottom); root.Children.Add(footer);
-        var version = Text("0.4.0 ALPHA 2.4.5",11,MutedColor);
+        var version = Text("0.4.0 ALPHA 3.2",11,MutedColor);
         version.HorizontalAlignment = HorizontalAlignment.Right;
         DockPanel.SetDock(version,Dock.Bottom); footer.Children.Add(version);
         var footerRight = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
@@ -1241,6 +1242,24 @@ public class MainWindow : Window
         // RESPONSE CURVE
 
         tuningPanel = advancedTuning;
+        Heading(tuningPanel, "Axis Sensitivity");
+        AddSlider(tuningPanel, "SensitivityX", "Horizontal (X) %", 0, 200);
+        AddSlider(tuningPanel, "SensitivityY", "Vertical (Y) %", 0, 200);
+        tuningPanel.Children.Add(MakeButton("Reset Sensitivity", () => {
+            var t = Current with { SensitivityX = 1, SensitivityY = 1 };
+            if (selectedStick == 0) bridge.Left = t; else bridge.Right = t;
+            Load(); RefreshProfileStatus();
+        }));
+        Heading(tuningPanel, "Axis Inversion");
+        invertXButton = MakeButton("Invert X Axis", () => ToggleInversion(true));
+        invertYButton = MakeButton("Invert Y Axis", () => ToggleInversion(false));
+        var inversionRow = new Grid();
+        inversionRow.ColumnDefinitions.Add(new ColumnDefinition());
+        inversionRow.ColumnDefinitions.Add(new ColumnDefinition());
+        Grid.SetColumn(invertYButton, 1);
+        inversionRow.Children.Add(invertXButton);
+        inversionRow.Children.Add(invertYButton);
+        tuningPanel.Children.Add(inversionRow);
         Heading(tuningPanel, "Response Curve");
 
         AddSlider(
@@ -1253,25 +1272,6 @@ public class MainWindow : Window
 
         tuningPanel.Children.Add(curveStatus);
         tuningPanel.Children.Add(MakeButton("Edit Response Curve", EditCurve));
-
-        // PROFILES
-
-        Heading(tuningPanel, "Profiles");
-
-        var profileButtons = new UniformGrid
-        {
-            Columns = 2
-        };
-
-        profileButtons.Children.Add(
-            MakeButton("Save Profile", SaveProfile)
-        );
-
-        profileButtons.Children.Add(
-            MakeButton("Manage Profiles", LoadProfile)
-        );
-
-        tuningPanel.Children.Add(profileButtons);
 
         tuningPanel.Children.Add(
             MakeButton("Reset Settings", ResetSettings)
@@ -1552,9 +1552,9 @@ public class MainWindow : Window
         {
             Minimum = minimum,
             Maximum = maximum,
-            TickFrequency = 0.001,
-            SmallChange = 0.005,
-            LargeChange = 0.05,
+            TickFrequency = key.StartsWith("Sensitivity") ? 1 : 0.001,
+            SmallChange = key.StartsWith("Sensitivity") ? 1 : 0.005,
+            LargeChange = key.StartsWith("Sensitivity") ? 10 : 0.05,
             IsSnapToTickEnabled = false,
             IsMoveToPointEnabled = true
         };
@@ -1636,8 +1636,26 @@ public class MainWindow : Window
                 : "Advanced ▼";
     }
 
+    void ToggleInversion(bool horizontal)
+    {
+        var t = Current;
+        t = horizontal ? t with { InvertX = !t.InvertX } : t with { InvertY = !t.InvertY };
+        if (selectedStick == 0) bridge.Left = t; else bridge.Right = t;
+        Load(); RefreshProfileStatus();
+    }
+
     void RefreshButtons()
     {
+        if (invertXButton != null && invertYButton != null)
+        {
+            var t = Current;
+            invertXButton.Content = t.InvertX ? "Invert X: ON" : "Invert X: OFF";
+            invertYButton.Content = t.InvertY ? "Invert Y: ON" : "Invert Y: OFF";
+            invertXButton.Background = t.InvertX ? SelectedColor : ControlColor;
+            invertYButton.Background = t.InvertY ? SelectedColor : ControlColor;
+            invertXButton.BorderBrush = t.InvertX ? AccentColor : BorderColor;
+            invertYButton.BorderBrush = t.InvertY ? AccentColor : BorderColor;
+        }
         if (customEditButton != null) customEditButton.Background = RGB(selectedOuter == "Custom" ? "#A0808080" : "#A0681818");
         leftStickButton.Background =
             selectedStick == 0
@@ -1745,6 +1763,8 @@ public class MainWindow : Window
         sliders["Center"].Value = t.Center;
         sliders["Outer"].Value = t.Outer;
         sliders["Curve"].Value = t.Curve;
+        sliders["SensitivityX"].Value = t.SensitivityX * 100;
+        sliders["SensitivityY"].Value = t.SensitivityY * 100;
         RefreshCurveStatus();
 
         foreach (var item in sliders)
@@ -1763,7 +1783,7 @@ public class MainWindow : Window
 
     void Update()
     {
-        if (loading || sliders.Count != 9)
+        if (loading || sliders.Count != 11)
             return;
 
         double V(string key) =>
@@ -1794,7 +1814,11 @@ public class MainWindow : Window
             AdvancedY: advancedY,
             AdvancedX: advancedX,
             CustomCurve: Current.CustomCurve,
-            CustomBoundary: Current.CustomBoundary
+            CustomBoundary: Current.CustomBoundary,
+            SensitivityX: V("SensitivityX") / 100,
+            SensitivityY: V("SensitivityY") / 100,
+            InvertX: Current.InvertX,
+            InvertY: Current.InvertY
         );
 
         if (selectedStick == 0)

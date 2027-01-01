@@ -41,6 +41,8 @@ public sealed class ProfileManager
         if (t == null || t.Shape is not ("Disabled" or "Circular" or "Quadrada" or "Cruz" or "X") || t.OuterShape is not ("Default" or "Circular" or "Square" or "Custom")) throw new IOException("Invalid shape.");
         foreach (double v in new[] {t.Center,t.Up,t.Down,t.Left,t.Right,t.Outer})
             if (!double.IsFinite(v) || v < 0 || v > .95) throw new IOException("Invalid deadzone value.");
+        foreach (double v in new[] { t.SensitivityX, t.SensitivityY })
+            if (!double.IsFinite(v) || v < 0 || v > 2) throw new IOException("Invalid axis sensitivity.");
         if (!double.IsFinite(t.Curve) || t.Curve < .2 || t.Curve > 3) throw new IOException("Invalid curve.");
     }
     static void Validate(Store s)
