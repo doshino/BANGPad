@@ -173,7 +173,7 @@ public class MainWindow : Window
         var panel=new StackPanel{Margin=new Thickness(24)};
         var hero=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};hero.Children.Add(AppTheme.Logo(88));
         var title=Text("BANGPad",30,AccentColor,true);title.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(title);
-        var version=Text("0.3.0 Alpha 5 HF3",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
+        var version=Text("0.3.0 Alpha 5 HF6",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
         var info=new StackPanel();info.Children.Add(Text("Precision without compromise",19,TextColor,true));info.Children.Add(new TextBlock{Text="Controller customization, directional deadzones, calibration, response curves and virtual output.",Foreground=MutedColor,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,12)});info.Children.Add(Text("Developed by Doshino  •  HIDMaestro & HidHide",13,MutedColor));
         panel.Children.Add(new Border{Child=info,Background=RGB("#191919"),BorderBrush=RGB("#383838"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(18),Margin=new Thickness(0,18,0,12)});
         var links=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};links.Children.Add(AppTheme.ActionButton("↗  GitHub",()=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad"){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(ex.Message);}}));links.Children.Add(AppTheme.ActionButton("♧  Community / Discord",OpenCommunity));panel.Children.Add(links);ShowAux("About BANGPad",panel,620,490);
@@ -214,7 +214,19 @@ public class MainWindow : Window
     void RefreshQuickProfiles() {
         if(profiles==null || quickProfiles==null)return;
         var label=profiles.Active.Name;
-        quickProfiles.Content=(label.Length>19?label.Substring(0,18)+"…":label)+"  ▾";
+        if(quickProfiles.Content is not Grid grid)
+        {
+            grid=new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(18)});
+            grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+            grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(18)});
+            var name=new TextBlock{TextAlignment=TextAlignment.Center,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};
+            Grid.SetColumn(name,1); grid.Children.Add(name);
+            var arrow=new TextBlock{Text="▾",HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+            Grid.SetColumn(arrow,2); grid.Children.Add(arrow);
+            quickProfiles.Content=grid;
+        }
+        ((TextBlock)grid.Children[0]).Text=label;
         quickProfiles.ToolTip=label;
     }
     void OpenQuickProfiles() {
@@ -225,7 +237,18 @@ public class MainWindow : Window
         foreach(var p in System.Linq.Enumerable.ThenBy(System.Linq.Enumerable.OrderByDescending(profiles.Data.Profiles,p=>profiles.IsFavorite(p.Id)),p=>p.Name)) {
             var row=FlatMenuButton((p.Id==profiles.Active.Id?"✓  ":"    ")+(profiles.IsFavorite(p.Id)?"★  ":"")+p.Name,()=>{if(profilePopup!=null)profilePopup.IsOpen=false;try{if(p.Id!=profiles.Active.Id)ActivateProfile(p.Id);}catch(Exception ex){MessageBox.Show(ex.Message);}finally{RefreshQuickProfiles();}});
             row.FontSize=14; row.ToolTip=p.Name;
-            row.Content=new TextBlock{Text=(string)row.Content,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=220};
+            row.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+            var content=new Grid();
+            content.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(32)});
+            content.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+            content.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(32)});
+            var active=new TextBlock{Text=p.Id==profiles.Active.Id?"✓":"",VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
+            content.Children.Add(active);
+            var name=new TextBlock{Text=p.Name,TextAlignment=TextAlignment.Center,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis};
+            Grid.SetColumn(name,1);content.Children.Add(name);
+            var favorite=new TextBlock{Text=profiles.IsFavorite(p.Id)?"★":"",VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
+            Grid.SetColumn(favorite,2);content.Children.Add(favorite);
+            row.Content=content;
             list.Children.Add(row);
         }
         list.Children.Add(new Border{Height=1,Background=BorderColor,Margin=new Thickness(10,5,10,5)});
@@ -324,7 +347,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.3.0 Alpha 5 HF3";
+        Title = "BANGPad - 0.3.0 Alpha 5 HF6";
         UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
@@ -719,6 +742,7 @@ public class MainWindow : Window
         quickProfiles=FlatMenuButton("Profile  ▾",OpenQuickProfiles);
         quickProfiles.FontSize=14; quickProfiles.FontWeight=FontWeights.SemiBold;
         quickProfiles.Width=172; quickProfiles.Padding=new Thickness(10,9,10,9);
+        quickProfiles.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         actions.Children.Add(quickProfiles);
         undoButton=MakeButton("↶",()=>HistoryStep(false)); undoButton.ToolTip="Undo"; actions.Children.Add(undoButton);
         redoButton=MakeButton("↷",()=>HistoryStep(true)); redoButton.ToolTip="Redo"; actions.Children.Add(redoButton);
@@ -754,7 +778,7 @@ public class MainWindow : Window
         );
 
         var version = Text(
-            "0.3.0 ALPHA 5 HF3",
+            "0.3.0 ALPHA 5 HF6",
             11,
             MutedColor
         );
@@ -1468,6 +1492,8 @@ public class MainWindow : Window
             TextAlignment = TextAlignment.Right
         };
 
+        AppTheme.StyleInput(number);
+        number.Width=72;number.MinHeight=27;number.FontSize=15;number.Padding=new Thickness(3,1,3,1);number.TextAlignment=TextAlignment.Center;
         DockPanel.SetDock(number, Dock.Right);
 
         row.Children.Add(number);
