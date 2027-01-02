@@ -16,11 +16,16 @@ public sealed class BindStudioPage : ContentControl, IDisposable
     readonly Action<string> selectController;
     readonly Func<bool> canSelect;
     readonly Func<Bridge> getBridge;
+    readonly Func<SavedBind[]> getLibrary;
+    readonly Action<SavedBind[]> saveLibrary;
+    SavedBind? Existing(string name)=>getLibrary().FirstOrDefault(b=>b.Name==name);
+    void Store(SavedBind item){var list=getLibrary().Where(b=>b.Id!=item.Id).Append(item).ToArray();saveLibrary(list);}
+    void Disable(string name){if(Existing(name) is {} b)Store(b with {Enabled=false});presetArmed=false;UpdateEnable();}
     Bridge? testBridge;
     Button? enableButton;
     bool presetArmed;
     bool wasVirtual;
-    void Disarm(){testBridge?.CancelBindTest();testBridge=null;presetArmed=false;UpdateEnable();}
+    void Disarm(){testBridge?.CancelBindTest();testBridge=null;}
     void UpdateEnable(){if(enableButton==null)return;enableButton.Content=presetArmed?"Enabled — Disable Bind":"Enable Bind";enableButton.Background=presetArmed?new SolidColorBrush(Color.FromRgb(22,77,48)):control;enableButton.Foreground=presetArmed?new SolidColorBrush(Color.FromRgb(190,255,215)):text;}
     readonly DispatcherTimer timer = new(){Interval=TimeSpan.FromMilliseconds(350)};
     readonly WrapPanel picker = new();
@@ -31,9 +36,9 @@ public sealed class BindStudioPage : ContentControl, IDisposable
     int tab;
     sealed class Draft { public string StallButton="R3", WallButton="R3", StallDirection="Right", WallDirection="None", StallJump="Cross / A", WallJump="Cross / A", Roll="Square / X"; public double Interval=30; }
     Draft Current { get { if(!drafts.TryGetValue(sessionKey,out var d)) drafts[sessionKey]=d=new Draft(); return d; } }
-    public BindStudioPage(Brush text,Brush muted,Brush accent,Brush panel,Brush border,Brush control,Brush selected,Func<(string Path,string Model,bool Selected)[]> controllers,Action<string> selectController,Func<bool> canSelect,Func<Bridge> getBridge)
+    public BindStudioPage(Brush text,Brush muted,Brush accent,Brush panel,Brush border,Brush control,Brush selected,Func<(string Path,string Model,bool Selected)[]> controllers,Action<string> selectController,Func<bool> canSelect,Func<Bridge> getBridge,Func<SavedBind[]> getLibrary,Action<SavedBind[]> saveLibrary)
     {
-        this.text=text;this.muted=muted;this.accent=accent;this.panel=panel;this.border=border;this.control=control;this.selected=selected;this.controllers=controllers;this.selectController=selectController;this.canSelect=canSelect;this.getBridge=getBridge;
+        this.text=text;this.muted=muted;this.accent=accent;this.panel=panel;this.border=border;this.control=control;this.selected=selected;this.controllers=controllers;this.selectController=selectController;this.canSelect=canSelect;this.getBridge=getBridge;this.getLibrary=getLibrary;this.saveLibrary=saveLibrary;
         var root=new DockPanel{Margin=new Thickness(16,8,16,8)};Content=root;
         var header=new DockPanel{Margin=new Thickness(0,0,0,10)};DockPanel.SetDock(header,Dock.Top);root.Children.Add(header);
         DockPanel.SetDock(picker,Dock.Right);header.Children.Add(picker);
@@ -49,7 +54,7 @@ public sealed class BindStudioPage : ContentControl, IDisposable
         b.Click+=(_,_)=>action();return b;
     }
     Border Card(UIElement child)=>new(){Child=child,Background=panel,BorderBrush=border,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(14),Margin=new Thickness(4)};
-    void Tick(object? sender,EventArgs e){bool live=testBridge?.VirtualConnected==true; if(presetArmed && (testBridge==null || !testBridge.PhysicalConnected))Disarm();wasVirtual=live;RefreshControllers();}
+    void Tick(object? sender,EventArgs e){bool live=testBridge?.VirtualConnected==true; wasVirtual=live;RefreshControllers();}
     void RefreshControllers()
     {
         var list=controllers();string key=string.Join("|",Array.ConvertAll(list,c=>c.Path+":"+c.Selected))+":"+canSelect();
@@ -88,14 +93,16 @@ public sealed class BindStudioPage : ContentControl, IDisposable
     {
         for(int i=0;i<tabs.Length;i++){tabs[i].Background=i==tab?selected:control;tabs[i].BorderBrush=i==tab?accent:border;}
         var content=new StackPanel();body.Content=Scroll(content); if(tab==1){body.Content=BuildEditor();return;}
-        if(tab!=0){var editor=new StackPanel();editor.Children.Add(Label(tab==1?"Custom Bind Editor":"My Binds",22,text));editor.Children.Add(Label(tab==1?"Build a temporary sequence for offline testing.":"Saved binds will arrive with profile integration.",13,muted));content.Children.Add(Card(editor));return;}
+        if(tab!=0){var editor=new StackPanel();editor.Children.Add(Label(tab==1?"Custom Bind Editor":"My Binds",22,text));editor.Children.Add(Label(tab==1?"Build a temporary sequence for offline testing.":"Saved binds in active profile.",13,muted));foreach(var libraryBind in getLibrary()){var item=libraryBind;editor.Children.Add(Command(item.Name+(item.Enabled?" · Enabled":" · Disabled"),()=>{try{Store(item with {Enabled=!item.Enabled});Render();}catch(Exception ex){editor.Children.Add(Label(ex.Message,12,muted));}}));}content.Children.Add(Card(editor));return;}
         var layout=new Grid();layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(2,GridUnitType.Star)});layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(3,GridUnitType.Star)});content.Children.Add(layout);
         var library=new StackPanel();library.Children.Add(Label("SELECT GAME",12,muted));library.Children.Add(Command("Rocket League",()=>{},true));library.Children.Add(Label("AVAILABLE PRESETS",12,muted));
         foreach(var name in new[]{"Stall","Walldash"}){var n=name;var stack=new StackPanel();stack.Children.Add(Label(n=="Stall"?"↻":"ϟ",32,n==preset?accent:muted));stack.Children.Add(Label(n,21,text));stack.Children.Add(Label(n=="Stall"?"Directional aerial preset":"Repeated jump preset",13,muted));var b=Command(n,()=>{Disarm();preset=n;Render();},n==preset);b.Content=stack;b.HorizontalContentAlignment=HorizontalAlignment.Left;b.Padding=new Thickness(16);library.Children.Add(b);}
         layout.Children.Add(Card(library));var config=new StackPanel();var right=Card(config);Grid.SetColumn(right,1);layout.Children.Add(right);
-        var d=Current;bool wall=preset=="Walldash";config.Children.Add(Label(preset+" Configuration",21,text));
+        var d=Current;bool wall=preset=="Walldash";
+        var existing=Existing(preset);presetArmed=existing?.Enabled==true;
+        if(existing?.Preset is {} saved){string direction=saved.Direction==default?"None":(saved.Direction.LY<0?"Up ":saved.Direction.LY>0?"Down ":"")+(saved.Direction.LX<0?"Left":saved.Direction.LX>0?"Right":"");direction=direction.Trim();if(wall){d.WallButton=ButtonName(saved.Activation);d.WallJump=ButtonName(saved.Jump);d.WallDirection=direction;d.Interval=saved.Cps;}else{d.StallButton=ButtonName(saved.Activation);d.StallJump=ButtonName(saved.Jump);d.Roll=ButtonName(saved.Roll);d.StallDirection=direction;}}config.Children.Add(Label(preset+" Configuration",21,text));
         Dropdown(config,"Activation button",new[]{"L1","R1","L3","R3","Cross / A","Circle / B","Square / X","Triangle / Y","D-Pad Up","D-Pad Down","D-Pad Left","D-Pad Right","Select","Start"},wall?d.WallButton:d.StallButton,v=>{if(wall)d.WallButton=v;else d.StallButton=v;});
-        Dropdown(config,wall?"Analog direction (None preserves manual input)":"Stall direction",wall?new[]{"Up Left","Up","Up Right","Left","None","Right","Down Left","Down","Down Right"}:new[]{"Left","Right"},wall?d.WallDirection:d.StallDirection,v=>{if(wall)d.WallDirection=v;else d.StallDirection=v;Render();});
+        Dropdown(config,wall?"Analog direction (None preserves manual input)":"Stall direction",wall?new[]{"Up Left","Up","Up Right","Left","None","Right","Down Left","Down","Down Right"}:new[]{"Left","Right"},wall?d.WallDirection:d.StallDirection,v=>{if(wall)d.WallDirection=v;else d.StallDirection=v;});
         string[] outputs={"Cross / A","Circle / B","Square / X","Triangle / Y","L1","R1","L3","R3","D-Pad Up","D-Pad Down","D-Pad Left","D-Pad Right","Select","Start"};
         Dropdown(config,"Jump button",outputs,wall?d.WallJump:d.StallJump,v=>{if(wall)d.WallJump=v;else d.StallJump=v;});
         if(!wall)Dropdown(config,"Air Roll "+(d.StallDirection=="Left"?"Right":"Left")+" button",outputs,d.Roll,v=>d.Roll=v);
@@ -103,7 +110,7 @@ public sealed class BindStudioPage : ContentControl, IDisposable
         config.Children.Add(Label(wall?"Activation: While Held":"Activation: Synchronized Hold",13,muted));
         var status=Label("Disabled. Enable before or after starting virtual output.",12,muted);
         enableButton=Command("Enable Bind",()=>{
-            if(presetArmed){Disarm();status.Text="Disabled.";return;}
+            if(presetArmed){try{Disable(preset);status.Text="Disabled.";}catch(Exception ex){status.Text=ex.Message;}return;}
             var direction=wall?d.WallDirection:d.StallDirection;
             double x=direction.Contains("Left")?-1:direction.Contains("Right")?1:0;
             double y=direction.Contains("Up")?-1:direction.Contains("Down")?1:0;
@@ -111,10 +118,10 @@ public sealed class BindStudioPage : ContentControl, IDisposable
             var analog=direction=="None"?default:new BindAnalog(LX:x,LY:y);
             var game=new GameBind(ParseButton(wall?d.WallButton:d.StallButton),ParseButton(wall?d.WallJump:d.StallJump),wall?0:ParseButton(d.Roll),analog,wall?(int)d.Interval:0);
             if(!game.Valid){status.Text="Invalid or conflicting buttons. Use distinct digital buttons.";return;}
-            testBridge=getBridge();presetArmed=testBridge.QueueGameBind(game);wasVirtual=testBridge.VirtualConnected;UpdateEnable();status.Text=presetArmed?"Enabled — runs only with virtual output. Release activation before use.":"Unable to enable. Connect a controller first.";
+            try{Store(new SavedBind(Existing(preset)?.Id??Guid.NewGuid(),preset,true,game.Activation,BindActivationMode.WhileHeld,1,1000,null,game));presetArmed=true;UpdateEnable();status.Text="Saved and enabled.";}catch(Exception ex){status.Text=ex.Message;}
         });
         config.Children.Add(enableButton);UpdateEnable();
-        config.Children.Add(status);config.Children.Add(Label("One preset at a time. Leaving this page or changing configuration disarms it. Drafts are temporary.",12,muted));
+        config.Children.Add(status);config.Children.Add(Label("Enabled configurations are saved immediately to the active profile. Disable before editing.",12,muted));
 
     }
     Style ScrollStyle()
@@ -159,9 +166,10 @@ public sealed class BindStudioPage : ContentControl, IDisposable
         void Edit(Action action){try{Disarm();action();Refresh();info.Text="Draft updated.";}catch(Exception ex){info.Text=ex.Message;}}
         right.Children.Add(Command("Add Action",()=>Edit(()=>{d.Steps.Add(Read());chosen=d.Steps.Count-1;})));right.Children.Add(Command("Apply Action",()=>Edit(()=>{if(chosen>=0)d.Steps[chosen]=Read();})));
         var tools=new UniformGrid{Columns=2};middle.Children.Add(tools);tools.Children.Add(Command("Duplicate",()=>Edit(()=>{if(chosen>=0){d.Steps.Insert(chosen+1,d.Steps[chosen]);chosen++;}})));tools.Children.Add(Command("Delete",()=>Edit(()=>{if(chosen>=0){d.Steps.RemoveAt(chosen);chosen=-1;}})));tools.Children.Add(Command("Move up",()=>Edit(()=>{if(chosen>0){(d.Steps[chosen-1],d.Steps[chosen])=(d.Steps[chosen],d.Steps[chosen-1]);chosen--;}})));tools.Children.Add(Command("Move down",()=>Edit(()=>{if(chosen>=0&&chosen+1<d.Steps.Count){(d.Steps[chosen+1],d.Steps[chosen])=(d.Steps[chosen],d.Steps[chosen+1]);chosen++;}})));
-        void Run(bool arm){try{Disarm();if(!int.TryParse(duration.Text,out int ms)||!int.TryParse(count.Text,out int n)||n<1||n>50)throw new ArgumentException("Invalid duration or count");var steps=d.Steps.ToArray();if(d.Execution=="Synchronized Hold"){if(steps.Any(s=>s.AtMs!=0||s.Release!=0))throw new ArgumentException("Hold requires actions at 0 ms without releases");ms=1000;}var seq=new BindSequence(ms,steps);var activation=ParseButton(d.Activation);if(steps.Any(s=>((s.Press|s.Release)&activation)!=0))throw new ArgumentException("Activation conflicts with output");testBridge=getBridge();bool ok=arm?testBridge.QueueActivationTest(new BindActivation(seq,activation,d.Execution=="Timed Sequence"?d.Mode:BindActivationMode.WhileHeld,n)):testBridge.QueueBindTest(seq);presetArmed=arm&&ok;wasVirtual=testBridge.VirtualConnected;UpdateEnable();info.Text=ok?"Enabled / requested · offline training":"Connect controller; tests require virtual output.";}catch(Exception ex){info.Text=ex.Message;}}
-        enableButton=Command("Enable Bind",()=>{if(presetArmed){Disarm();info.Text="Disabled.";}else Run(true);});left.Children.Add(enableButton);UpdateEnable();left.Children.Add(Command("Test Bind",()=>Run(false)));Refresh();return root;
+        void Run(bool arm){try{Disarm();if(!int.TryParse(duration.Text,out int ms)||!int.TryParse(count.Text,out int n)||n<1||n>50)throw new ArgumentException("Invalid duration or count");var steps=d.Steps.ToArray();if(d.Execution=="Synchronized Hold"){if(steps.Any(s=>s.AtMs!=0||s.Release!=0))throw new ArgumentException("Hold requires actions at 0 ms without releases");ms=1000;}var seq=new BindSequence(ms,steps);var activation=ParseButton(d.Activation);if(steps.Any(s=>((s.Press|s.Release)&activation)!=0))throw new ArgumentException("Activation conflicts with output");testBridge=getBridge();bool ok;if(arm){Store(new SavedBind(Existing(d.Name)?.Id??Guid.NewGuid(),d.Name,true,activation,d.Mode,n,ms,steps,null,d.Execution));ok=true;}else ok=testBridge.QueueBindTest(seq);presetArmed=arm&&ok;wasVirtual=testBridge.VirtualConnected;UpdateEnable();info.Text=ok?"Enabled / requested · offline training":"Connect controller; tests require virtual output.";}catch(Exception ex){info.Text=ex.Message;}}
+        enableButton=Command("Enable Bind",()=>{if(presetArmed){try{Disable(d.Name);info.Text="Disabled.";}catch(Exception ex){info.Text=ex.Message;}}else Run(true);});left.Children.Add(enableButton);presetArmed=Existing(d.Name)?.Enabled==true;UpdateEnable();left.Children.Add(Command("Test Bind",()=>Run(false)));Refresh();return root;
     }
+    static string ButtonName(PadButton b)=>new[]{"Cross / A","Circle / B","Square / X","Triangle / Y","L1","R1","L3","R3","D-Pad Up","D-Pad Down","D-Pad Left","D-Pad Right","Select","Start"}.FirstOrDefault(n=>ParseButton(n)==b)??"R3";
     static PadButton ParseButton(string value)=>value switch {
         "Cross / A"=>PadButton.FaceSouth,"Circle / B"=>PadButton.FaceEast,"Square / X"=>PadButton.FaceWest,"Triangle / Y"=>PadButton.FaceNorth,
         "L1"=>PadButton.LeftBumper,"R1"=>PadButton.RightBumper,"L3"=>PadButton.LeftStick,"R3"=>PadButton.RightStick,

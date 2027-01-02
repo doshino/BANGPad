@@ -11,6 +11,15 @@ public sealed class Bridge
 {
     public ButtonRemapping Remapping { get => pair.Mapping ?? ButtonRemapping.Identity; set => pair = pair with { Mapping = value.IsIdentity && value.Threshold==50 ? null : value }; }
     sealed record BindRequest(BindSequence? Sequence, BindActivation? Activation=null, GameBind? Game=null);
+    sealed class SavedRuntime
+    {
+        public readonly BindEngine Engine = new();
+        public readonly BindActivationRuntime Activation = new();
+        public readonly GameBindRuntime Game = new();
+        public SavedRuntime(SavedBind b) { if(b.Preset is {} g) Game.Configure(g); else Activation.Configure(new BindActivation(b.CreateSequence(),b.Activation,b.Execution=="Timed Sequence"?b.Mode:BindActivationMode.WhileHeld,b.RepeatCount),Engine); }
+    }
+    SavedBind[] library = Array.Empty<SavedBind>();
+    public void SetBindLibrary(SavedBind[]? value) => Volatile.Write(ref library,SavedBind.CopyLibrary(value));
     BindRequest? bindRequest;
     BindRequest? armedBind;
     public bool QueueBindTest(BindSequence sequence)
@@ -176,6 +185,8 @@ public sealed class Bridge
     {
         var adapter = ControllerRegistry.Resolve(path);
         VirtualDevice? virtualPad = null;
+        SavedBind[]? loadedLibrary = null;
+        SavedRuntime[] runtimes = Array.Empty<SavedRuntime>();
         var bindEngine = new BindEngine();
         var activationRuntime = new BindActivationRuntime();
         var gameRuntime = new GameBindRuntime();
@@ -195,6 +206,7 @@ public sealed class Bridge
 
         void StopVirtual()
         {
+            loadedLibrary=null; runtimes=Array.Empty<SavedRuntime>();
             activationRuntime.Configure(null,bindEngine);
                             gameRuntime.Configure(null);
             Interlocked.Exchange(ref bindRequest,Volatile.Read(ref armedBind));
@@ -401,6 +413,20 @@ public sealed class Bridge
                         var overlay = activationRuntime.Advance(buttons,nowMs,bindEngine);
                         overlay |= gameRuntime.Advance(buttons,nowMs);
                         var analog = gameRuntime.Analog == default ? bindEngine.Analog : gameRuntime.Analog;
+                        var definitions=Volatile.Read(ref library);
+                        if(!ReferenceEquals(loadedLibrary,definitions))
+                        {
+                            var list=new System.Collections.Generic.List<SavedRuntime>();
+                            foreach(var definition in definitions) if(definition.Enabled) list.Add(new SavedRuntime(definition));
+                            runtimes=list.ToArray(); loadedLibrary=definitions;
+                        }
+                        if(VirtualRequested && (activeProfile!=profile || BindDigitalOutput.NativeSupported(profile)))
+                        foreach(var runtime in runtimes)
+                        {
+                            overlay |= runtime.Activation.Advance(buttons,nowMs,runtime.Engine) | runtime.Game.Advance(buttons,nowMs);
+                            var a=runtime.Game.Analog==default?runtime.Engine.Analog:runtime.Game.Analog;
+                            analog=new BindAnalog(a.LX??analog.LX,a.LY??analog.LY,a.RX??analog.RX,a.RY??analog.RY,a.LT??analog.LT,a.RT??analog.RT);
+                        }
                         var axes = analog.Apply(new ControllerState(left.x,left.y,right.x,right.y));
                         if(analog.LX.HasValue || analog.LY.HasValue || analog.RX.HasValue || analog.RY.HasValue) adapter.WritePayload(report,payload,axes);
                         if (activeProfile == profile) { if (triggerChanged) TriggerTuning.WriteNative(profile, payload, processedTriggers.Left, processedTriggers.Right, leftChanged, rightChanged); mapping.WriteNative(profile, payload, buttons, processedTriggers); BindDigitalOutput.WriteNative(profile,payload,overlay); if(analog.LT.HasValue || analog.RT.HasValue) TriggerTuning.WriteNative(profile,payload,analog.LT??0,analog.RT??0,analog.LT.HasValue,analog.RT.HasValue); virtualPad.Submit(payload); }
