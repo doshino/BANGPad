@@ -10,6 +10,8 @@ namespace StickLab;
 public sealed class Bridge
 {
     volatile VibrationSession? vibration;
+    public VibrationTuning MotorTuning { get => vibration?.Tuning ?? VibrationTuning.Default; set { var motor=vibration;if(motor!=null)motor.Tuning=value; } }
+    public RumblePreview MotorPreview => vibration?.Preview ?? default;
     public bool VibrationAvailable => PhysicalConnected && vibration!=null;
     public Task TestVibration(int left,int right,int ms) => vibration?.Test(left,right,ms) ?? Task.FromException(new InvalidOperationException("Vibration unavailable"));
     public void StopVibration() => vibration?.Stop();

@@ -587,6 +587,12 @@ public static class ControllerSelfTests
         Test("Saved bind duplicate activation rejected",()=>{var b=new SavedBind(Guid.NewGuid(),"Test",true,PadButton.RightStick,BindActivationMode.OnPress,1,100,new[]{new BindStep(0,PadButton.FaceSouth,0)});bool rejected=false;try{SavedBind.ValidateLibrary(new[]{b,b with {Id=Guid.NewGuid()}});}catch(IOException){rejected=true;}Check(rejected);SavedBind.ValidateLibrary(new[]{b,b with {Id=Guid.NewGuid(),Enabled=false}});});
         Test("Saved bind JSON round trip",()=>{var b=new SavedBind(Guid.NewGuid(),"Test",true,PadButton.RightStick,BindActivationMode.OnPress,1,100,new[]{new BindStep(0,PadButton.FaceSouth,0,new BindAnalog(LX:.5))});var copy=System.Text.Json.JsonSerializer.Deserialize<SavedBind[]>(System.Text.Json.JsonSerializer.Serialize(new[]{b}));SavedBind.ValidateLibrary(copy);Check(copy!=null&&copy[0].Id==b.Id&&copy[0].CreateSequence()[0]==b.Steps![0]);});
         Test("Saved bind legacy empty library",()=>{Check(SavedBind.CopyLibrary(null).Length==0);});
+        Test("Vibration default identity",()=>Check(VibrationTuning.Default.Apply(123,255)==((byte)123,(byte)255)));
+        Test("Vibration independent gains",()=>Check(new VibrationTuning(true,50,25).Apply(200,200)==((byte)100,(byte)50)));
+        Test("Vibration disabled",()=>Check(new VibrationTuning(false,100,100).Apply(255,255)==((byte)0,(byte)0)));
+        Test("Vibration zero gain",()=>Check(new VibrationTuning(true,0,100).Apply(255,200)==((byte)0,(byte)200)));
+        Test("Vibration clamp",()=>Check(new VibrationTuning(true,-5,150).Normalize()==new VibrationTuning(true,0,100)));
+        Test("Vibration rounding",()=>Check(new VibrationTuning(true,50,50).Apply(255,1)==((byte)128,(byte)1)));
         Test("Rumble XInput motors",()=>Check(VirtualRumble.XInput(new byte[]{0,0,128,255,2},out var l,out var r)&&l==128&&r==255));
         Test("Rumble XInput LED ignored",()=>Check(!VirtualRumble.XInput(new byte[]{0,1,0,0,1},out _,out _)));
         Test("Rumble XInput short ignored",()=>Check(!VirtualRumble.XInput(new byte[]{0,0},out _,out _)));

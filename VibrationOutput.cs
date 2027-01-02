@@ -44,6 +44,9 @@ public sealed class VibrationSession : IAsyncDisposable
     readonly object sync=new(); CancellationTokenSource? current; bool closed;
     readonly Channel<byte> updates=Channel.CreateBounded<byte>(new BoundedChannelOptions(1){FullMode=BoundedChannelFullMode.DropOldest,SingleReader=true});
     readonly Task gameWorker; byte gameLeft,gameRight;
+    VibrationTuning tuning=VibrationTuning.Default;
+    public VibrationTuning Tuning { get { lock(sync)return tuning; } set { lock(sync){if(closed)return;tuning=value.Normalize();updates.Writer.TryWrite(0);} } }
+    public RumblePreview Preview { get { lock(sync){var (l,r)=tuning.Apply(gameLeft,gameRight);return new(gameLeft,gameRight,l,r);} } }
     public VibrationSession(string path,bool bluetooth){this.path=path;this.bluetooth=bluetooth;gameWorker=Task.Run(GameLoop);}
     public void Game(byte left,byte right){lock(sync){if(closed)return;gameLeft=left;gameRight=right;updates.Writer.TryWrite(0);}}
     async Task GameLoop(){
@@ -51,7 +54,7 @@ public sealed class VibrationSession : IAsyncDisposable
             while(updates.Reader.TryRead(out _)){}
             await gate.WaitAsync();
             try{
-                byte l,r; lock(sync){l=gameLeft;r=gameRight;}
+                byte l,r; lock(sync){(l,r)=tuning.Apply(gameLeft,gameRight);}
                 using var stream=VibrationOutput.Open(path);
                 using var timeout=new CancellationTokenSource(1000);
                 await stream.WriteAsync(VibrationOutput.ReportBytes(bluetooth,l,r),timeout.Token);

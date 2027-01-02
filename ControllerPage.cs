@@ -19,7 +19,7 @@ public sealed class ControllerPage : UserControl, IDisposable
     readonly TextBlock stats=new(), notice=new(), preferences=new();
     readonly Func<AppSettings> getSettings;
     readonly Button refresh, output, stop;
-    readonly System.Collections.Generic.List<(string Path,Button Button,Button Select,Button Stop,TextBlock State)> rows=new();
+    readonly System.Collections.Generic.List<(string Path,Button Button,Button Select,Button Stop,TextBlock State, TextBlock Battery, Border Fill, Grid Track)> rows=new();
     bool disposed, scanning;
     static readonly Brush VirtualOnBackground = new SolidColorBrush(Color.FromRgb(22,77,48));
     static readonly Brush VirtualOnLightBackground = new SolidColorBrush(Color.FromRgb(187,247,208));
@@ -52,8 +52,10 @@ public sealed class ControllerPage : UserControl, IDisposable
             foreach(var session in sessions.Sessions)if(!Array.Exists(paths,p=>string.Equals(p,session.Path,StringComparison.OrdinalIgnoreCase))){Array.Resize(ref paths,paths.Length+1);paths[^1]=session.Path;}
             foreach(var path in paths) {
                 var adapter=ControllerRegistry.Resolve(path);var content=new StackPanel();var title=T(adapter.Model,20);title.FontWeight=FontWeights.SemiBold;content.Children.Add(title);content.Children.Add(T(adapter.Connection+"  •  "+adapter.Profile,14,"#AAAAAA"));
-                var state=T("Available",14,"#AAAAAA");content.Children.Add(state);var button=Btn("Connect",()=>connect(path));content.Children.Add(button);var choose=Btn("Select dashboard",()=>select(path));var remove=Btn("Disconnect",()=>disconnect(path));content.Children.Add(choose);content.Children.Add(remove);
-                var detail=T(path,11,"#777777");detail.TextWrapping=TextWrapping.Wrap;content.Children.Add(detail);cards.Children.Add(Card(content));rows.Add((path,button,choose,remove,state));
+                var state=T("Available",14,"#AAAAAA");content.Children.Add(state);
+                var batteryText=T("Battery: N/A",13,"#AAAAAA");var track=new Grid{Height=6,Margin=new Thickness(0,2,0,8)};track.Children.Add(new Border{Background=B("#383838"),CornerRadius=new CornerRadius(3)});var fill=new Border{Background=B("#FF3333"),CornerRadius=new CornerRadius(3),HorizontalAlignment=HorizontalAlignment.Left,Width=0};track.Children.Add(fill);content.Children.Add(batteryText);content.Children.Add(track);
+                var button=Btn("Connect",()=>connect(path));content.Children.Add(button);var choose=Btn("Select dashboard",()=>select(path));var remove=Btn("Disconnect",()=>disconnect(path));content.Children.Add(choose);content.Children.Add(remove);
+                var detail=T(path,11,"#777777");detail.TextWrapping=TextWrapping.Wrap;content.Children.Add(detail);cards.Children.Add(Card(content));rows.Add((path,button,choose,remove,state,batteryText,fill,track));
             }
             notice.Text=paths.Length==0?"No supported controller detected.":$"{paths.Length} controller(s) detected";Update();
         } catch(Exception ex) { if(!disposed)notice.Text="Discovery failed: "+ex.Message; }
@@ -65,7 +67,7 @@ public sealed class ControllerPage : UserControl, IDisposable
         string On(bool v)=>v?"ON":"OFF";
         preferences.Text=$"Auto Connect   •   {On(prefs.AutoConnect)}\nAuto Reconnect   •   {On(prefs.AutoReconnect)}\nRemember Controller   •   {On(prefs.RememberController)}\nAuto Enable Virtual Output   •   {On(prefs.AutoVirtual)}";
         var path=Active();var connected=bridge.PhysicalConnected;
-        foreach(var row in rows){var session=Array.Find(sessions.Sessions,s=>string.Equals(s.Path,row.Path,StringComparison.OrdinalIgnoreCase));bool selected=session!=null&&session==sessions.Selected;row.Button.IsEnabled=!busy()&&session==null;row.Select.IsEnabled=!busy()&&session!=null&&!selected;row.Stop.IsEnabled=!busy()&&session!=null;row.State.Text=session==null?"Available":(selected?"Selected • ":"")+(session.Bridge.PhysicalConnected?"Connected":session.Running?"Connecting":(prefs.AutoReconnect?"Disconnected — waiting for reconnect":"Disconnected — remove to reconnect"));row.State.Foreground=B(session?.Bridge.PhysicalConnected==true?"#56D49B":"#AAAAAA");}
+        foreach(var row in rows){var session=Array.Find(sessions.Sessions,s=>string.Equals(s.Path,row.Path,StringComparison.OrdinalIgnoreCase));bool selected=session!=null&&session==sessions.Selected;row.Button.IsEnabled=!busy()&&session==null;row.Select.IsEnabled=!busy()&&session!=null&&!selected;row.Stop.IsEnabled=!busy()&&session!=null;row.State.Text=session==null?"Available":(selected?"Selected • ":"")+(session.Bridge.PhysicalConnected?"Connected":session.Running?"Connecting":(prefs.AutoReconnect?"Disconnected — waiting for reconnect":"Disconnected — remove to reconnect"));row.State.Foreground=B(session?.Bridge.PhysicalConnected==true?"#56D49B":"#AAAAAA");var battery=session?.Bridge.Battery??default;row.Battery.Text=battery.Display;row.Track.Visibility=battery.Available?Visibility.Visible:Visibility.Collapsed;row.Fill.Width=battery.Available?row.Track.ActualWidth*Math.Clamp(battery.Percent,0,100)/100:0;}
         stats.Text=$"Physical input: {(connected?"Connected":"Disconnected")}\nInput rate: {(connected?bridge.Latest.Hz:0):F0} Hz\nVirtual output: {(bridge.VirtualConnected?"Active":bridge.VirtualRequested?"Starting":"Off")}\nHidHide: {(hidden()?"Hidden by BANGPad":"Not hidden by BANGPad")}\nReports: {System.Threading.Interlocked.Read(ref bridge.ReceivedReports):N0}\nInvalid reports: {System.Threading.Interlocked.Read(ref bridge.InvalidReports):N0}";
         output.Content=bridge.VirtualRequested||bridge.VirtualConnected?"Disable virtual output":"Enable virtual output";output.IsEnabled=connected;stop.IsEnabled=path!=null;
         bool on=bridge.VirtualConnected&&hidden();
