@@ -9,6 +9,10 @@ namespace StickLab;
 
 public sealed class Bridge
 {
+    volatile VibrationSession? vibration;
+    public bool VibrationAvailable => PhysicalConnected && vibration!=null;
+    public Task TestVibration(int left,int right,int ms) => vibration?.Test(left,right,ms) ?? Task.FromException(new InvalidOperationException("Vibration unavailable"));
+    public void StopVibration() => vibration?.Stop();
     public ButtonRemapping Remapping { get => pair.Mapping ?? ButtonRemapping.Identity; set => pair = pair with { Mapping = value.IsIdentity && value.Threshold==50 ? null : value }; }
     sealed record BindRequest(BindSequence? Sequence, BindActivation? Activation=null, GameBind? Game=null);
     sealed class SavedRuntime
@@ -238,6 +242,7 @@ public sealed class Bridge
         {
             using var stream = adapter.OpenInput(path);
 
+            if(VibrationOutput.Supported(adapter)) vibration=new VibrationSession(path,adapter is DualShock4BluetoothAdapter);
             PhysicalConnected = true;
 
             Status = $"Physical input active ({stream.ReportLength} bytes)";
@@ -505,6 +510,9 @@ public sealed class Bridge
         }
         finally
         {
+            PhysicalConnected=false;
+            var motor=vibration; vibration=null;
+            if(motor!=null) await motor.DisposeAsync();
             VirtualRequested = false;
             Volatile.Write(ref armedBind,null);
 

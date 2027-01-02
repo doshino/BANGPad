@@ -237,7 +237,7 @@ public class MainWindow : Window
         var panel=new StackPanel{Margin=new Thickness(24)};
         var hero=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};hero.Children.Add(AppTheme.Logo(88));
         var title=Text("BANGPad",30,AccentColor,true);title.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(title);
-        var version=Text("0.4.0 Alpha 7.1",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
+        var version=Text("0.4.0 Alpha 7.2",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
         var info=new StackPanel();info.Children.Add(Text("Precision without compromise",19,TextColor,true));info.Children.Add(new TextBlock{Text="Controller customization, directional deadzones, calibration, response curves and virtual output.",Foreground=MutedColor,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,12)});info.Children.Add(Text("Developed by Doshino  •  HIDMaestro & HidHide",13,MutedColor));
         panel.Children.Add(new Border{Child=info,Background=RGB("#191919"),BorderBrush=RGB("#383838"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(18),Margin=new Thickness(0,18,0,12)});
         var links=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};links.Children.Add(AppTheme.ActionButton("↗  GitHub",()=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad"){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(ex.Message);}}));links.Children.Add(AppTheme.ActionButton("♧  Community / Discord",OpenCommunity));panel.Children.Add(links);ShowAux("About BANGPad",panel,620,490);
@@ -265,6 +265,25 @@ public class MainWindow : Window
         SetTuningContent(embeddedTriggers, -1);
     }
     void OpenButtonMapping() { var panel = new ButtonMappingPage(() => bridge, () => physicalModel, TextColor, MutedColor, AccentColor, PanelColor, BorderColor, ControlColor, () => sessions.Sessions.Where(s => s.Bridge.PhysicalConnected).Take(4).Select(s => (s.Path, ControllerRegistry.Resolve(s.Path).Model, s == sessions.Selected)).ToArray(), SelectSession, () => !starting && !stopping && !closingApp, RefreshProfileStatus, HistoryStep); ShowPage(panel, panel.Dispose); }
+    void OpenVibration()
+    {
+        var target=bridge;
+        if(!target.VibrationAvailable){MessageBox.Show("Connect a supported DualShock 4 first.");return;}
+        var panel=new StackPanel{Margin=new Thickness(24)};
+        panel.Children.Add(Text("Vibration Test",24,TextColor,true));
+        panel.Children.Add(Text(physicalModel+" • "+physicalConnection,14,MutedColor));
+        Slider Motor(string name){var label=Text(name+" • 100%",14,TextColor);label.Margin=new Thickness(0,16,0,4);panel.Children.Add(label);var slider=new Slider{Minimum=0,Maximum=100,Value=100,TickFrequency=1,IsSnapToTickEnabled=true,Foreground=AccentColor};slider.ValueChanged+=(_,_)=>label.Text=name+" • "+(int)slider.Value+"%";panel.Children.Add(slider);return slider;}
+        var left=Motor("Left Motor — Low Frequency");var right=Motor("Right Motor — High Frequency");
+        panel.Children.Add(Text("Duration (milliseconds)",14,TextColor));
+        var duration=new Slider{Minimum=500,Maximum=3000,Value=1000,TickFrequency=500,IsSnapToTickEnabled=true};var durationLabel=Text("1000 ms",13,MutedColor);duration.ValueChanged+=(_,_)=>durationLabel.Text=(int)duration.Value+" ms";panel.Children.Add(duration);panel.Children.Add(durationLabel);
+        var feedback=Text("Ready",14,MutedColor);int revision=0;
+        async Task Run(bool l,bool r){int id=++revision;try{feedback.Text="Testing...";await target.TestVibration(l?(int)left.Value:0,r?(int)right.Value:0,(int)duration.Value);if(id==revision)feedback.Text="Finished";}catch(Exception ex){if(id==revision)feedback.Text=ex.Message;}}
+        panel.Children.Add(AppTheme.ActionButton("Test Left Motor",()=>{_=Run(true,false);}));
+        panel.Children.Add(AppTheme.ActionButton("Test Right Motor",()=>{_=Run(false,true);}));
+        panel.Children.Add(AppTheme.ActionButton("Test Both Motors",()=>{_=Run(true,true);}));
+        panel.Children.Add(AppTheme.ActionButton("Stop Vibration",()=>{revision++;target.StopVibration();feedback.Text="Stopped";}));panel.Children.Add(feedback);
+        ShowPage(panel,()=>{revision++;target.StopVibration();});
+    }
     void OpenBindStudio() { var page = new BindStudioPage(TextColor, MutedColor, AccentColor, PanelColor, BorderColor, ControlColor, SelectedColor, () => sessions.Sessions.Where(s => s.Bridge.PhysicalConnected).Take(4).Select(s => (s.Path, ControllerRegistry.Resolve(s.Path).Model, s == sessions.Selected)).ToArray(), SelectSession, () => !starting && !stopping && !closingApp, () => bridge, () => profiles?.Active.Binds ?? Array.Empty<SavedBind>(), value => { if(profiles==null || sessions.Selected==null)throw new InvalidOperationException("Connect a controller first."); profiles.SaveBinds(value); bridge.SetBindLibrary(profiles.Active.Binds); }); ShowPage(page, page.Dispose); }
     void ShowDashboard() { LeavePage(); pageHost.Content = dashboard; }
     void LeavePage() { CloseTuning(); var close = leavePage; leavePage = null; close?.Invoke(); pageHost.Content = null; if (stickTuning != null) SetTuningContent(stickScroll, 0); }
@@ -453,7 +472,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.4.0 Alpha 7.1";
+        Title = "BANGPad - 0.4.0 Alpha 7.2";
         UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
@@ -985,6 +1004,7 @@ public class MainWindow : Window
         Nav("◇   Controller", OpenControllers);
         Nav("▦   Button Mapping", OpenButtonMapping);
         Nav("⚡   Bind Studio", OpenBindStudio);
+        Nav("≋   Vibration Test", OpenVibration);
         Nav("◎   Calibration",OpenCalibration); Nav("∿   Performance",OpenPerformance); Nav("⚙   Settings",OpenSettings); Nav("♧   Community",OpenCommunity); Nav("ⓘ   About",OpenAbout);
         PreviewKeyDown += (_,e)=>{if(menuOpen && e.Key==System.Windows.Input.Key.Escape){SetMenu(false);e.Handled=true;}};
 
