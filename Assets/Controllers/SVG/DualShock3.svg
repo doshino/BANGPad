@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="210 220 820 515" fill="none" stroke="#9ca9b6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<title>DualShock 3 — BANGPad controller artwork</title>
+<g id="shoulders">
+<path id="L2" d="M355 254 Q355 239 400 239 Q445 239 446 254 L438 260 H363Z"/><path id="R2" d="M795 254 Q795 239 840 239 Q885 239 886 254 L878 260 H803Z"/>
+<path id="L1" d="M333 312 L343 270 Q350 248 400 248 Q449 248 458 270 L470 312Z"/><path id="R1" d="M770 312 L782 270 Q791 248 840 248 Q890 248 897 270 L907 312Z"/>
+</g>
+<path id="body" stroke-width="3" fill="#15191e" d="M333 311 C351 299 375 294 400 294 Q444 294 470 312 H770 Q800 294 840 294 C902 294 952 340 966 409 L1005 615 C1018 674 980 712 925 712 Q888 713 868 691 Q834 652 797 580 C765 620 681 623 650 555 H589 C559 623 475 620 444 580 Q407 652 372 691 Q352 713 315 712 C260 712 222 674 235 615 L274 409 C282 365 303 329 333 311Z"/>
+<path id="left-panel" d="M514 442 A120 119 0 1 0 432 526 C432 567 462 596 510 596 C554 596 588 564 588 520 C588 478 556 446 514 442Z"/>
+<path id="right-panel" d="M726 442 A120 119 0 1 1 808 526 C808 567 778 596 730 596 C686 596 652 564 652 520 C652 478 684 446 726 442Z"/>
+<path d="M493 326 H747 M598 531 H643" stroke-width="1.3"/>
+<g id="dpad" stroke-width="1.8"><path d="M367 321 H432 V378 H490 V444 H432 V497 H367 V444 H309 V378 H367Z"/>
+<path id="DPadUp" d="M379 347 H420 V382 L400 400 L379 382Z"/><path id="DPadDown" d="M379 435 L400 418 L420 435 V471 H379Z"/><path id="DPadLeft" d="M335 389 H369 L388 410 L369 431 H335Z"/><path id="DPadRight" d="M465 389 H431 L412 410 L431 431 H465Z"/>
+<path d="M388 337 L400 327 L412 337Z M388 480 L400 490 L412 480Z M327 398 L317 410 L327 422Z M473 398 L483 410 L473 422Z" stroke-width="1.3"/></g>
+<g id="face"><path d="M809 321 H874 V378 H932 V444 H874 V497 H809 V444 H751 V378 H809Z" stroke-width="1.8"/>
+<g id="FaceNorth"><circle cx="841" cy="352" r="27"/><path d="M841 334 L824 362 H858Z" stroke-width="3"/></g>
+<g id="FaceWest"><circle cx="782" cy="410" r="27"/><rect x="769" y="397" width="26" height="26" stroke-width="3"/></g>
+<g id="FaceEast"><circle cx="901" cy="410" r="27"/><circle cx="901" cy="410" r="16" stroke-width="3"/></g>
+<g id="FaceSouth"><circle cx="841" cy="466" r="27"/><path d="M828 453 L854 479 M854 453 L828 479" stroke-width="3"/></g></g>
+<g id="LeftStick"><circle cx="510" cy="520" r="58"/><circle cx="510" cy="520" r="50" stroke-width="4"/><circle id="LeftStickPosition" cx="510" cy="520" r="4" fill="#29c7df" stroke="none"/></g>
+<g id="RightStick"><circle cx="730" cy="520" r="58"/><circle cx="730" cy="520" r="50" stroke-width="4"/><circle id="RightStickPosition" cx="730" cy="520" r="4" fill="#29c7df" stroke="none"/></g>
+<g id="Select"><rect x="535" y="399" width="40" height="27" rx="8"/><rect x="539" y="403" width="32" height="19" rx="5"/></g>
+<g id="Start"><path d="M669 399 L710 412 L669 426Z"/><path d="M673 404 L700 412 L673 421Z"/></g>
+<g id="Home"><circle cx="622" cy="454" r="26"/><circle cx="622" cy="454" r="21"/><text x="622" y="459" fill="#b8c2cd" stroke="none" font-family="Arial,sans-serif" font-size="14" text-anchor="middle">PS</text></g>
+<g fill="#b8c2cd" stroke="none" font-family="Arial,sans-serif" font-size="14" text-anchor="middle"><text x="555" y="392">SELECT</text><text x="689" y="392">START</text><text x="400" y="274">L1</text><text x="840" y="274">R1</text><text x="400" y="246" font-size="9">L2</text><text x="840" y="246" font-size="9">R2</text><text x="620" y="359" font-size="18" letter-spacing="2">DUALSHOCK 3</text></g>
+</svg>

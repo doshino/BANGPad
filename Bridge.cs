@@ -27,7 +27,8 @@ public sealed class Bridge
         double ORX,
         double ORY,
         double Us,
-        double Hz
+        double Hz,
+        TriggerSample Triggers = default, TriggerSample ProcessedTriggers = default, ButtonSample Buttons = default
     );
 
     readonly object sampleGate = new();
@@ -200,6 +201,8 @@ public sealed class Bridge
             string activeProfile = profile;
 
             var leftFilter = new StickSmoothing();
+            var leftHair = new HairTriggerState();
+            var rightHair = new HairTriggerState();
             var rightFilter = new StickSmoothing();
             Tuning? previousLeft = null, previousRight = null;
             CalibrationSettings? previousCalibration = null;
@@ -295,6 +298,8 @@ public sealed class Bridge
                 // Physical axes
 
                 var input = adapter.DecodeReport(report);
+                var triggers = TriggerInput.Read(adapter, report, count);
+                var buttons = ButtonInput.Read(adapter, report, count);
                 double x = input.X, y = input.Y;
                 double rx = input.RX, ry = input.RY;
 
@@ -310,6 +315,8 @@ public sealed class Bridge
                     if (calibration.Right is { } rc) r = rc.Apply(rx, ry);
                 }
                 var tuning = Tunings;
+                if (!triggers.Available || transition) { leftHair.Reset(); rightHair.Reset(); }
+                var processedTriggers = triggers.Available ? new TriggerSample(true, leftHair.Apply(tuning.LeftTrigger, triggers.Left), rightHair.Apply(tuning.RightTrigger, triggers.Right)) : default;
                 var left = tuning.Left.Apply(l.Item1, l.Item2);
                 var right = tuning.Right.Apply(r.Item1, r.Item2);
 
@@ -341,14 +348,18 @@ public sealed class Bridge
                             new ControllerState(left.x, left.y, right.x, right.y));
 
                         long submitStart = Stopwatch.GetTimestamp();
-                        if (activeProfile == profile) virtualPad.Submit(payload);
+                        bool leftChanged = triggers.Available && processedTriggers.Left != triggers.Left;
+                        bool rightChanged = triggers.Available && processedTriggers.Right != triggers.Right;
+                        bool triggerChanged = leftChanged || rightChanged;
+                        if (activeProfile == profile) { if (triggerChanged) TriggerTuning.WriteNative(profile, payload, processedTriggers.Left, processedTriggers.Right, leftChanged, rightChanged); virtualPad.Submit(payload); }
                         else {
                             var target = UniversalOutputEncoder.Length(activeProfile) switch {
                                 18 => convertedXbox, 48 => convertedDS3, 17 => convertedModernXbox,
                                 9 => convertedStadia, 7 => convertedF310, _ => converted
                             };
-                            UniversalOutputEncoder.Encode(UniversalOutputEncoder.Decode(adapter, report, payload,
-                                new ControllerState(left.x,left.y,right.x,right.y)),activeProfile,target);
+                            var state = UniversalOutputEncoder.Decode(adapter, report, payload, new ControllerState(left.x,left.y,right.x,right.y));
+                            if (triggerChanged) state = state with { LT=processedTriggers.Left, RT=processedTriggers.Right, Keys=rightChanged ? TriggerTuning.UpdateClick(leftChanged ? TriggerTuning.UpdateClick(state.Keys,4,processedTriggers.Left) : state.Keys,8,processedTriggers.Right) : TriggerTuning.UpdateClick(state.Keys,4,processedTriggers.Left) };
+                            UniversalOutputEncoder.Encode(state,activeProfile,target);
                             virtualPad.Submit(target);
                         }
                         submissionUs = Stopwatch.GetElapsedTime(submitStart).TotalMicroseconds;
@@ -388,7 +399,8 @@ public sealed class Bridge
                     right.x,
                     right.y,
                     us,
-                    hz
+                    hz,
+                    triggers, processedTriggers, buttons
                 );
             }
         }

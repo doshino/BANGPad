@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 900" fill="none" stroke="#9ca9b6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><title>DualSense — BANGPad controller artwork</title>
+<g>
+<path d="M180 124 L181 101 Q248 72 333 80 Q348 82 350 101 L350 121Z" id="L2" fill="#15191e"/>
+<path d="M160 145 Q235 103 350 104 L362 135 L165 166Z" id="L1" fill="#15191e"/>
+</g>
+<g transform="translate(1280 0) scale(-1 1)">
+<path d="M180 124 L181 101 Q248 72 333 80 Q348 82 350 101 L350 121Z" id="R2" fill="#15191e"/>
+<path d="M160 145 Q235 103 350 104 L362 135 L165 166Z" id="R1" fill="#15191e"/>
+</g>
+<path d="M640 99 C546 98 454 102 390 119 Q367 124 350 124 C251 105 171 130 127 201 C75 285 49 421 39 565 C27 711 40 807 91 840 Q115 856 165 861 L245 681 C273 619 302 586 345 583 H935 C978 586 1007 619 1035 681 L1115 861 Q1165 856 1189 840 C1240 807 1253 711 1241 565 C1231 421 1205 285 1153 201 C1109 130 1029 105 930 124 Q913 124 890 119 C826 102 734 98 640 99Z" id="body" fill="#15191e" stroke-width="5"/>
+<g>
+<path d="M350 124 C310 171 300 228 273 296 C218 429 146 560 130 689 Q116 783 91 840 M165 861 C203 747 248 638 305 552 C335 506 366 480 407 460" stroke="#65717e"/>
+</g>
+<g transform="translate(1280 0) scale(-1 1)">
+<path d="M350 124 C310 171 300 228 273 296 C218 429 146 560 130 689 Q116 783 91 840 M165 861 C203 747 248 638 305 552 C335 506 366 480 407 460" stroke="#65717e"/>
+</g>
+<path d="M390 119 Q640 83 890 119 L858 298 Q850 357 803 367 H477 Q430 357 422 298Z" id="Touchpad" fill="#11151a" stroke-width="5"/>
+<path d="M399 158 Q640 198 881 158 M435 315 Q640 330 845 315" stroke="#65717e"/>
+<path d="M382 127 L414 300 Q423 364 470 379 H810 Q857 364 866 300 L898 127" stroke="#65717e"/>
+<rect x="344" y="153" width="32" height="70" rx="16" id="Select"/>
+<rect x="904" y="153" width="32" height="70" rx="16" id="Start"/>
+<text x="360" y="143" font-family="Arial,sans-serif" font-size="13" text-anchor="middle" fill="#b8c2cd" stroke="none">CREATE</text>
+<text x="920" y="143" font-family="Arial,sans-serif" font-size="13" text-anchor="middle" fill="#b8c2cd" stroke="none">OPTIONS</text>
+<g id="DPadUp" transform="translate(250 300) rotate(0)">
+<path d="M-30 -90 Q-30 -104 -15 -104 H15 Q30 -104 30 -90 L27 -52 Q25 -43 0 -25 Q-25 -43 -27 -52Z" fill="#15191e"/>
+<path d="M-10 -76 L0 -86 L10 -76" stroke="#65717e"/>
+</g>
+<g id="DPadRight" transform="translate(250 300) rotate(90)">
+<path d="M-30 -90 Q-30 -104 -15 -104 H15 Q30 -104 30 -90 L27 -52 Q25 -43 0 -25 Q-25 -43 -27 -52Z" fill="#15191e"/>
+<path d="M-10 -76 L0 -86 L10 -76" stroke="#65717e"/>
+</g>
+<g id="DPadDown" transform="translate(250 300) rotate(180)">
+<path d="M-30 -90 Q-30 -104 -15 -104 H15 Q30 -104 30 -90 L27 -52 Q25 -43 0 -25 Q-25 -43 -27 -52Z" fill="#15191e"/>
+<path d="M-10 -76 L0 -86 L10 -76" stroke="#65717e"/>
+</g>
+<g id="DPadLeft" transform="translate(250 300) rotate(270)">
+<path d="M-30 -90 Q-30 -104 -15 -104 H15 Q30 -104 30 -90 L27 -52 Q25 -43 0 -25 Q-25 -43 -27 -52Z" fill="#15191e"/>
+<path d="M-10 -76 L0 -86 L10 -76" stroke="#65717e"/>
+</g>
+<g id="FaceNorth">
+<circle cx="1030" cy="210" r="39" fill="#15191e"/>
+<text x="1030" y="223" font-family="Arial,sans-serif" font-size="43" text-anchor="middle" fill="#b8c2cd" stroke="none">△</text>
+</g>
+<g id="FaceWest">
+<circle cx="940" cy="300" r="39" fill="#15191e"/>
+<text x="940" y="313" font-family="Arial,sans-serif" font-size="43" text-anchor="middle" fill="#b8c2cd" stroke="none">□</text>
+</g>
+<g id="FaceEast">
+<circle cx="1120" cy="300" r="39" fill="#15191e"/>
+<text x="1120" y="313" font-family="Arial,sans-serif" font-size="43" text-anchor="middle" fill="#b8c2cd" stroke="none">○</text>
+</g>
+<g id="FaceSouth">
+<circle cx="1030" cy="390" r="39" fill="#15191e"/>
+<text x="1030" y="403" font-family="Arial,sans-serif" font-size="43" text-anchor="middle" fill="#b8c2cd" stroke="none">×</text>
+</g>
+<g id="LeftStick">
+<circle cx="450" cy="480" r="112" fill="#15191e"/>
+<circle cx="450" cy="480" r="92" />
+<circle cx="450" cy="480" r="76" stroke-width="5"/>
+<circle cx="450" cy="480" r="62" stroke="#65717e"/>
+<circle cx="450" cy="480" r="7" id="LeftStickPosition" fill="#29c7df" stroke="none"/>
+</g>
+<g id="RightStick">
+<circle cx="830" cy="480" r="112" fill="#15191e"/>
+<circle cx="830" cy="480" r="92" />
+<circle cx="830" cy="480" r="76" stroke-width="5"/>
+<circle cx="830" cy="480" r="62" stroke="#65717e"/>
+<circle cx="830" cy="480" r="7" id="RightStickPosition" fill="#29c7df" stroke="none"/>
+</g>
+<circle cx="601.0" cy="391" r="2.8" stroke="#65717e"/>
+<circle cx="614.0" cy="391" r="2.8" stroke="#65717e"/>
+<circle cx="627.0" cy="391" r="2.8" stroke="#65717e"/>
+<circle cx="640.0" cy="391" r="2.8" stroke="#65717e"/>
+<circle cx="653.0" cy="391" r="2.8" stroke="#65717e"/>
+<circle cx="666.0" cy="391" r="2.8" stroke="#65717e"/>
+<circle cx="679.0" cy="391" r="2.8" stroke="#65717e"/>
+<circle cx="614.0" cy="405" r="2.8" stroke="#65717e"/>
+<circle cx="627.0" cy="405" r="2.8" stroke="#65717e"/>
+<circle cx="640.0" cy="405" r="2.8" stroke="#65717e"/>
+<circle cx="653.0" cy="405" r="2.8" stroke="#65717e"/>
+<circle cx="666.0" cy="405" r="2.8" stroke="#65717e"/>
+<circle cx="627.0" cy="419" r="2.8" stroke="#65717e"/>
+<circle cx="640.0" cy="419" r="2.8" stroke="#65717e"/>
+<circle cx="653.0" cy="419" r="2.8" stroke="#65717e"/>
+<g id="Home">
+<circle cx="640" cy="466" r="28" />
+<text x="640" y="474" font-family="Arial,sans-serif" font-size="21" text-anchor="middle" fill="#b8c2cd" stroke="none">PS</text>
+</g>
+<rect x="616" y="520" width="48" height="15" rx="7" id="Mute"/>
+<path d="M640 545 v10 m-6 -5 q0 9 6 9 q6 0 6 -9 m-6 9 v5" stroke="#65717e"/>
+</svg>

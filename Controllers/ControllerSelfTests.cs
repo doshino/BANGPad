@@ -358,6 +358,146 @@ public static class ControllerSelfTests
             a.Reset(); Near(a.Apply((-.5,0),80,4).x,-.5);
             Near(b.Apply((.2,0),0,4).x,.2);
         });
+        Test("Trigger deadzone neutral and endpoints", () => {
+            for(int i=0;i<256;i++) Check(default(TriggerTuning).Apply((byte)i)==i);
+            var t=new TriggerTuning(.2,.2); Check(t.Apply(51)==0); Check(t.Apply(204)==255); Check(t.Apply(128)==128);
+        });
+        Test("Trigger profile and stick copy preservation", () => {
+            var t=new TriggerTuning(.1,.2); var pair=new StickPair(new Tuning(),new Tuning(),t,default);
+            Check(StickSynchronization.Copy(pair,0).LeftTrigger==t);
+            Check(StickSynchronization.Edit(pair,1,new Tuning(),true).LeftTrigger==t);
+            var json=System.Text.Json.JsonSerializer.Serialize(pair); Check(System.Text.Json.JsonSerializer.Deserialize<StickPair>(json)==pair);
+        });
+        Test("Trigger sensitivity neutral, zero and saturation", () => {
+            for(int i=0;i<256;i++) Check(new TriggerTuning(Sensitivity:1).Apply((byte)i)==i);
+            Check(new TriggerTuning(Sensitivity:0).Apply(255)==0);
+            Check(new TriggerTuning(Sensitivity:.5).Apply(255)==128);
+            Check(new TriggerTuning(Sensitivity:2).Apply(128)==255);
+        });
+        Test("Trigger sensitivity after deadzones", () => {
+            var t=new TriggerTuning(.2,.2,.5); Check(t.Apply(51)==0); Check(t.Apply(204)==128);
+            Check(!new TriggerTuning(Sensitivity:2.1).Valid); Check(!new TriggerTuning(Sensitivity:double.NaN).Valid);
+        });
+        Test("Trigger sensitivity legacy and profile roundtrip", () => {
+            var legacy=System.Text.Json.JsonSerializer.Deserialize<TriggerTuning>("{\"Inner\":0.1,\"Outer\":0.2}"); Check(legacy.EffectiveSensitivity==1);
+            var pair=new StickPair(new Tuning(),new Tuning(),new TriggerTuning(Sensitivity:0),new TriggerTuning(Sensitivity:1.5));
+            Check(System.Text.Json.JsonSerializer.Deserialize<StickPair>(System.Text.Json.JsonSerializer.Serialize(pair))==pair);
+            Check(StickSynchronization.Copy(pair,0).RightTrigger==pair.RightTrigger);
+        });
+        Test("Trigger curve neutral and exponent presets", () => {
+            for(int i=0;i<256;i++) Check(new TriggerTuning(Exponent:1).Apply((byte)i)==i);
+            Check(new TriggerTuning(Exponent:2).Apply(128)==64);
+            Check(new TriggerTuning(Exponent:.5).Apply(64)==128);
+            Check(!new TriggerTuning(Exponent:double.NaN).Valid);
+            Check(!new TriggerTuning(Exponent:4).Valid);
+        });
+        Test("Trigger custom curve monotonic and processing order", () => {
+            var t=new TriggerTuning(.2,.2,.5,2); Check(t.Apply(51)==0); Check(t.Apply(204)==64);
+            var c=new TriggerTuning(CustomCurve:new ResponseCurve(.1,.3,.8));
+            Check(c.Apply(0)==0 && c.Apply(255)==255);
+            for(int i=1;i<256;i++) Check(c.Apply((byte)i)>=c.Apply((byte)(i-1)));
+        });
+        Test("Trigger curve profile roundtrip and independence", () => {
+            var legacy=System.Text.Json.JsonSerializer.Deserialize<TriggerTuning>("{\"Inner\":0.1}"); Check(legacy.EffectiveExponent==1 && legacy.CustomCurve==null);
+            var pair=new StickPair(new Tuning(),new Tuning(),new TriggerTuning(Exponent:2),new TriggerTuning(CustomCurve:new ResponseCurve(.1,.4,.8)));
+            Check(System.Text.Json.JsonSerializer.Deserialize<StickPair>(System.Text.Json.JsonSerializer.Serialize(pair))==pair);
+            Check(StickSynchronization.Copy(pair,0).RightTrigger==pair.RightTrigger);
+        });
+        Test("Hair trigger hysteresis and neutral bypass", () => {
+            var h=new HairTriggerState(); var t=new TriggerTuning(HairEnabled:true,Activation:.2,Release:.1);
+            Check(h.Apply(t,40)==0); Check(h.Apply(t,51)==255); Check(h.Apply(t,40)==255); Check(h.Apply(t,25)==0);
+            for(int i=0;i<256;i++) Check(h.Apply(default,(byte)i)==i);
+        });
+        Test("Hair trigger independent state and reset", () => {
+            var l=new HairTriggerState(); var r=new HairTriggerState(); var t=new TriggerTuning(HairEnabled:true,Activation:.2,Release:.1);
+            Check(l.Apply(t,60)==255); Check(r.Apply(t,40)==0); Check(l.Apply(t,40)==255); l.Reset(); Check(l.Apply(t,40)==0);
+            Check(l.Apply(t with { Sensitivity=.5 },60)==0);
+        });
+        Test("Hair trigger profile compatibility and validation", () => {
+            var legacy=System.Text.Json.JsonSerializer.Deserialize<TriggerTuning>("{}"); Check(!legacy.HairEnabled && legacy.Valid);
+            var t=new TriggerTuning(HairEnabled:true,Activation:.3,Release:.1); Check(t.Valid); Check(System.Text.Json.JsonSerializer.Deserialize<TriggerTuning>(System.Text.Json.JsonSerializer.Serialize(t))==t);
+            Check(!(t with { Release=.3 }).Valid); Check(!(t with { Activation=double.NaN }).Valid);
+        });
+        Test("Trigger synchronization copies complete settings", () => {
+            var l=new TriggerTuning(.1,.2,1.5,2,new ResponseCurve(.1,.3,.8),true,.3,.1);
+            var r=new TriggerTuning(Sensitivity:.5);
+            var pair=new StickPair(new Tuning(),new Tuning(),l,r);
+            var a=TriggerSynchronization.Copy(pair,0); var b=TriggerSynchronization.Copy(pair,1);
+            Check(a.LeftTrigger==l && a.RightTrigger==l && b.LeftTrigger==r && b.RightTrigger==r);
+            Check(a.Left==pair.Left && a.Right==pair.Right);
+        });
+        Test("Trigger synchronization linked and independent edits", () => {
+            var pair=new StickPair(new Tuning(),new Tuning()); var t=new TriggerTuning(Sensitivity:1.5);
+            var a=TriggerSynchronization.Edit(pair,1,t,false); Check(a.LeftTrigger==default && a.RightTrigger==t);
+            var b=TriggerSynchronization.Edit(a,0,t,true); Check(b.LeftTrigger==t && b.RightTrigger==t);
+            Check(b.Left==pair.Left && b.Right==pair.Right);
+        });
+        Test("Linked hair trigger settings preserve independent state", () => {
+            var t=new TriggerTuning(HairEnabled:true,Activation:.2,Release:.1);
+            var pair=TriggerSynchronization.Copy(new StickPair(new Tuning(),new Tuning(),t),0);
+            var l=new HairTriggerState(); var r=new HairTriggerState();
+            Check(l.Apply(pair.LeftTrigger,100)==255 && r.Apply(pair.RightTrigger,0)==0);
+            Check(l.Apply(pair.LeftTrigger,38)==255 && r.Apply(pair.RightTrigger,38)==0);
+        });
+        Test("Native trigger edits preserve untouched Sony click bits", () => {
+            var ds4=new byte[63]; ds4[5]=0xA8; ds4[8]=0;
+            TriggerTuning.WriteNative("dualshock-4-v2",ds4,200,0,true,false);
+            Check(ds4[5]==0xAC && ds4[7]==200 && ds4[8]==0);
+            var ds5=new byte[63]; ds5[8]=0xA4; ds5[4]=0;
+            TriggerTuning.WriteNative("dualsense",ds5,0,200,false,true);
+            Check(ds5[8]==0xAC && ds5[4]==0 && ds5[5]==200);
+        });
+        Test("Converted trigger click masks preserve unrelated buttons", () => {
+            Check(TriggerTuning.UpdateClick(0xAB,4,255)==0xAF);
+            Check(TriggerTuning.UpdateClick(0xAF,8,0)==0xA7);
+            Check(TriggerTuning.UpdateClick(0xA7,4,0)==0xA3);
+        });
+        Test("Combined trigger pipeline and hysteresis", () => {
+            var t=new TriggerTuning(.2,.2,.5,2,HairEnabled:true,Activation:.2,Release:.05);
+            var h=new HairTriggerState();
+            Check(h.Apply(t,51)==0); Check(h.Apply(t,204)==255);
+            Check(h.Apply(t,153)==255); Check(h.Apply(t,51)==0);
+            Check(h.Apply(t with { HairEnabled=false },204)==64);
+        });
+        Test("Trigger native payload", () => {
+            var b=new byte[63]; TriggerTuning.WriteNative("dualshock-4-v2",b,0,200); Check(b[7]==0 && b[8]==200 && b[5]==8);
+            var x=new byte[18]; TriggerTuning.WriteNative("xbox-360-wired",x,255,0); Check(x[10]==255 && x[11]==255 && x[8]==0 && x[9]==0);
+        });
+        Test("Trigger foundation Sony USB and Bluetooth", () => {
+            var r = new byte[78]; r[0]=1; r[8]=64; r[9]=255;
+            var a=TriggerInput.Read(new DualShock4Adapter(true),r,64);
+            Check(a.Available && a.Left==64 && a.Right==255);
+            r[0]=0x11; r[10]=128; r[11]=32;
+            a=TriggerInput.Read(new DualShock4BluetoothAdapter(true),r,78);
+            Check(a.Left==128 && a.Right==32);
+            r[0]=0x31; r[6]=200; r[7]=100;
+            a=TriggerInput.Read(new DualSenseAdapter(false,true),r,78);
+            Check(a.Left==200 && a.Right==100);
+            r[0]=1; r[5]=22; r[6]=33;
+            a=TriggerInput.Read(new DualSenseAdapter(false,false),r,64);
+            Check(a.Left==22 && a.Right==33);
+            a=TriggerInput.Read(new DualSenseAdapter(true,true),r,10);
+            Check(a.Left==64 && a.Right==255);
+        });
+        Test("Trigger foundation DS3 and XInput", () => {
+            var r=new byte[39]; r[0]=1; r[8]=76; r[9]=255;
+            var a=TriggerInput.Read(new DualShock3Adapter(),r,39);
+            Check(a.Available && a.Left==76 && a.Right==255);
+            r[2]=255; r[3]=0;
+            a=TriggerInput.Read(new XInputAdapter(),r,12);
+            Near(a.LeftOutput,1); Near(a.RightOutput,0);
+        });
+        Test("Trigger foundation unavailable and neutral", () => {
+            var r=new byte[12];
+            Check(!TriggerInput.Read(new XInputAdapter(),r,3).Available);
+            Check(!TriggerInput.Read(new XInputAdapter(),r,13).Available);
+            var a=TriggerInput.Read(new XInputAdapter(),r,12);
+            Check(a.Available); Near(a.LeftOutput,0); Near(a.RightOutput,0);
+        });
+        Test("Button monitor DS4 face and diagonal",()=>{var r=new byte[64];r[0]=1;r[5]=0x21;r[6]=0x81;r[7]=3;var b=ButtonInput.Read(new DualShock4Adapter(true),r,64);Check(b.Available && b.Pressed==(PadButton.FaceSouth|PadButton.DPadUp|PadButton.DPadRight|PadButton.LeftBumper|PadButton.RightStick|PadButton.Home|PadButton.Touchpad));});
+        Test("Button monitor DS3 and neutral",()=>{var r=new byte[39];r[0]=1;r[5]=0x48;r[6]=0x40;var b=ButtonInput.Read(new DualShock3Adapter(),r,39);Check(b.Available && b.Pressed==(PadButton.FaceSouth|PadButton.LeftBumper));r[5]=8;r[6]=0;Check(ButtonInput.Read(new DualShock3Adapter(),r,39).Pressed==PadButton.None);});
+        Test("Button monitor XInput and unavailable",()=>{var r=new byte[12];BinaryPrimitives.WriteUInt16LittleEndian(r,0x1009);r[2]=1;var b=ButtonInput.Read(new XInputAdapter(),r,12);Check(b.Available && b.Pressed==(PadButton.FaceSouth|PadButton.DPadUp|PadButton.DPadRight|PadButton.LeftTrigger));Check((b.Supported&PadButton.Home)==0);Check(!ButtonInput.Read(new XInputAdapter(),r,3).Available);});
+        Test("Button monitor Sony Bluetooth offsets",()=>{var r=new byte[78];r[0]=0x11;r[7]=0x48;Check(ButtonInput.Read(new DualShock4BluetoothAdapter(true),r,78).Pressed==PadButton.FaceEast);Array.Clear(r);r[0]=0x31;r[9]=0x88;Check(ButtonInput.Read(new DualSenseAdapter(false,true),r,78).Pressed==PadButton.FaceNorth);});
         lines.Add($"Result: {lines.Count-failed}/{lines.Count} passed");
         lines.Add("Synthetic reports only; no physical HID, HidHide or virtual driver validation.");
         File.WriteAllLines("self-test.log",lines);

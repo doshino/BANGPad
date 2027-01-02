@@ -13,8 +13,9 @@ public sealed class CalibrationWindow : UserControl, IDisposable
     readonly Bridge bridge;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(33) };
     readonly StickView[] views = { new(), new() };
-    readonly Button left = new(), right = new(), start = new(), rotate = new(), finish = new(), reset = new(), cancel = new(), test = new();
-    readonly CheckBox enabled = new() { Content = "Enable calibration" };
+    readonly Button start = new(), rotate = new(), finish = new(), reset = new(), cancel = new(), test = new();
+    readonly CheckBox enabled = new();
+    readonly Border[] cards = new Border[2];
     readonly TextBlock info = new() { TextWrapping = TextWrapping.Wrap };
     CalibrationSettings draft;
     CalibrationCapture? capture;
@@ -32,22 +33,34 @@ public sealed class CalibrationWindow : UserControl, IDisposable
         
         
         Background = Bg; Foreground = TextBg; FontSize = 13;
-        var root = new DockPanel { Margin = new Thickness(18) };
+        var root = new DockPanel { Margin = new Thickness(8) };
         Content = root;
         var header = new StackPanel(); DockPanel.SetDock(header, Dock.Top); root.Children.Add(header);
-        header.Children.Add(new TextBlock { Text = "ANALOG STICK CALIBRATION", FontSize = 22, FontWeight = FontWeights.SemiBold });
-        header.Children.Add(new TextBlock { Text = "White: physical input   •   Red: calibrated input before deadzones", Foreground = Muted, Margin = new Thickness(0,6,0,10) });
+        header.Children.Add(new TextBlock { Text = "ANALOG STICK CALIBRATION", FontSize = 15, FontWeight = FontWeights.SemiBold });
+        header.Children.Add(new TextBlock { Text = "White: physical input   •   Red: calibrated input before deadzones", Foreground = Muted, Margin = new Thickness(0,3,0,5) });
         var footer = new StackPanel { Margin = new Thickness(0,10,0,0) }; DockPanel.SetDock(footer,Dock.Bottom); root.Children.Add(footer);
-        enabled.IsChecked = draft.Enabled; enabled.Foreground = TextBg; enabled.Margin = new Thickness(4,4,4,8); footer.Children.Add(enabled);
-        var selection = new UniformGrid { Columns = 2 }; footer.Children.Add(selection);
-        Add(selection,left,"Select left stick",()=>Select(0)); Add(selection,right,"Select right stick",()=>Select(1));
+        enabled.IsChecked = draft.Enabled; enabled.Foreground = TextBg; enabled.Margin = new Thickness(0,3,0,6);
+        enabled.Template = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(AppTheme.Markup("""
+        <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="CheckBox">
+          <Border Background="#202020" BorderBrush="#383838" BorderThickness="1" CornerRadius="8" Padding="10,6">
+            <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <TextBlock Text="Stick Calibration" VerticalAlignment="Center" FontWeight="SemiBold"/>
+              <TextBlock x:Name="state" Grid.Column="1" Text="OFF" Margin="0,0,10,0" VerticalAlignment="Center"/>
+              <Border x:Name="track" Grid.Column="2" Width="42" Height="22" Background="#777777" CornerRadius="11" Padding="3"><Ellipse x:Name="knob" Width="16" Height="16" Fill="White" HorizontalAlignment="Left"/></Border>
+            </Grid>
+          </Border>
+          <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="track" Property="Background" Value="#FF3333"/><Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="state" Property="Text" Value="ON"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger></ControlTemplate.Triggers>
+        </ControlTemplate>
+        """));
+        header.Children.Add(enabled);
+        
         var actions = new UniformGrid { Columns = 3 }; footer.Children.Add(actions);
         Add(actions,start,"1. Sample center",Start); Add(actions,rotate,"2. Sample rotation",Rotate); Add(actions,finish,"3. Save & apply",Finish);
         var extras = new UniformGrid { Columns = 3 }; footer.Children.Add(extras);
         Add(extras,reset,"Reset selected stick",Reset); Add(extras,cancel,"Cancel capture",()=> { StopCapture(); info.Text="Capture cancelled."; }); Add(extras,test,"Start circularity test",ToggleTest);
         info.Margin = new Thickness(4,8,4,0); info.Foreground = Muted; footer.Children.Add(info);
         var plots = new UniformGrid { Columns = 2 }; root.Children.Add(plots);
-        plots.Children.Add(views[0].Build("LEFT STICK")); plots.Children.Add(views[1].Build("RIGHT STICK"));
+        for(int i=0;i<2;i++) { int index=i; var card=(Border)views[i].Build(i==0?"LEFT STICK":"RIGHT STICK"); cards[i]=card; card.Focusable=true; card.ToolTip="Select this stick for calibration"; card.MouseLeftButtonUp+=(_,_)=>{if(capture==null&&!testing)Select(index);}; card.KeyDown+=(_,e)=>{if(capture==null&&!testing&&(e.Key==System.Windows.Input.Key.Enter||e.Key==System.Windows.Input.Key.Space)){Select(index);e.Handled=true;}}; plots.Children.Add(card); }
         enabled.Click += (_,_) => Safe(()=> { Commit(draft with { Enabled = enabled.IsChecked == true }); ClearTests(); });
         Select(0); Refresh();
         info.Text = "Select a stick and release it to sample its center, or start an independent circularity test.";
@@ -57,7 +70,7 @@ public sealed class CalibrationWindow : UserControl, IDisposable
     public void Dispose() { timer.Stop(); StopCapture(); }
     void Add(Panel panel, Button b, string label, Action action)
     {
-        b.Content=label; b.Margin=new Thickness(3); b.Padding=new Thickness(8,7,8,7); b.Background=ControlBg; b.Foreground=TextBg; b.BorderBrush=Edge;
+        b.Content=label; b.Margin=new Thickness(3); b.Padding=new Thickness(8,5,8,5); b.Background=ControlBg; b.Foreground=TextBg; b.BorderBrush=Edge;
         var template = new ControlTemplate(typeof(Button));
         var border = new FrameworkElementFactory(typeof(Border));
         border.SetValue(Border.CornerRadiusProperty,new CornerRadius(5));
@@ -72,7 +85,7 @@ public sealed class CalibrationWindow : UserControl, IDisposable
         b.Template=template; b.Click+=(_,_)=>Safe(action); panel.Children.Add(b);
     }
     void Safe(Action action) { try { action(); } catch(Exception ex) { info.Text=ex.Message; enabled.IsChecked=draft.Enabled; Refresh(); } }
-    void Select(int index) { selected=index; left.Background=index==0?Selected:ControlBg; right.Background=index==1?Selected:ControlBg; }
+    void Select(int index) { selected=index; for(int i=0;i<2;i++){cards[i].BorderBrush=i==index?Accent:Edge; cards[i].BorderThickness=new Thickness(i==index?2:1); } }
     void Commit(CalibrationSettings next) { if(saveCalibration!=null)saveCalibration(next); else next.Save(); draft=next; bridge.Calibration=next; enabled.IsChecked=next.Enabled; }
     void Start()
     {
@@ -90,7 +103,7 @@ public sealed class CalibrationWindow : UserControl, IDisposable
     }
     void Reset() { StopCapture(); Commit(selected==1?draft with { Right=null }:draft with { Left=null }); ClearTests(); info.Text="Selected stick reset."; }
     void StopCapture() { bridge.Capture=null; capture=null; rotate.IsEnabled=finish.IsEnabled=false; Refresh(); }
-    void Refresh() { bool idle=capture==null; left.IsEnabled=right.IsEnabled=start.IsEnabled=reset.IsEnabled=enabled.IsEnabled=idle&&!testing; cancel.IsEnabled=!idle; test.IsEnabled=idle; test.Content=testing?"Finish circularity test":"Start circularity test"; }
+    void Refresh() { bool idle=capture==null; start.IsEnabled=reset.IsEnabled=enabled.IsEnabled=idle&&!testing; cancel.IsEnabled=!idle; test.IsEnabled=idle; test.Content=testing?"Finish circularity test":"Start circularity test"; }
     void ClearTests() { testing=false; foreach(var v in views)v.Clear(); Refresh(); }
     void ToggleTest()
     {
@@ -124,8 +137,8 @@ public sealed class CalibrationWindow : UserControl, IDisposable
             var circle=new Ellipse { Width=200,Height=200,Stroke=Muted,StrokeDashArray=new DoubleCollection {4,4} };Canvas.SetLeft(circle,50);Canvas.SetTop(circle,50);plot.Children.Add(circle);
             plot.Children.Add(new Line { X1=5,X2=295,Y1=150,Y2=150,Stroke=Edge });plot.Children.Add(new Line { X1=150,X2=150,Y1=5,Y2=295,Stroke=Edge });
             plot.Children.Add(rawTrace);plot.Children.Add(correctedTrace);plot.Children.Add(raw);plot.Children.Add(corrected);
-            dock.Children.Add(new Viewbox { Child=plot,Stretch=Stretch.Uniform });
-            return new Border { Background=PanelBg,BorderBrush=Edge,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Padding=new Thickness(12),Margin=new Thickness(4),Child=dock };
+            dock.Children.Add(new Viewbox { Child=plot,Stretch=Stretch.Uniform, MaxHeight=300 });
+            return new Border { Background=PanelBg,BorderBrush=Edge,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Padding=new Thickness(8),Margin=new Thickness(3),Child=dock };
         }
         public void Clear() { Array.Clear(a);Array.Clear(b);rawTrace.Data=null;correctedTrace.Data=null; }
         static void Sample(double[] bins,double x,double y) { double r=Math.Sqrt(x*x+y*y); if(r<0.5)return; int i=(int)Math.Round(StickCalibration.Sector(x,y))%36; bins[i]=Math.Max(bins[i],r); }
