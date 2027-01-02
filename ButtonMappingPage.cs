@@ -7,7 +7,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 namespace StickLab;
-public sealed class ButtonMappingPage : ScrollViewer, IDisposable
+public sealed class ButtonMappingPage : ContentControl, IDisposable
 {
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(33)};
     readonly Func<Bridge> getBridge;
@@ -39,31 +39,36 @@ public sealed class ButtonMappingPage : ScrollViewer, IDisposable
     readonly Button applyMapping = new(){Content="Map button"};
     readonly Button resetMapping = new(){Content="Restore selected"};
     readonly Button resetAll = new(){Content="Restore all"};
+    readonly Button swapMapping = new(){Content="Swap buttons"};
+    readonly Button disableMapping = new(){Content="Disable button"};
+    string NameOf(PadButton key)=>key==PadButton.None?"Disabled":names.TryGetValue(key,out var name)?name:key.ToString();
     ButtonSample lastButtons;
     public ButtonMappingPage(Func<Bridge> getBridge,Func<string> getModel,Brush text,Brush muted,Brush accent,Brush panel,Brush border,Brush control, Func<(string Path,string Model,bool Selected)[]> getControllers, Action<string> selectController, Func<bool> canSelect)
     {
         this.getControllers=getControllers;this.selectController=selectController;this.canSelect=canSelect;this.getBridge=getBridge;this.getModel=getModel;this.text=text;this.muted=muted;this.accent=accent;this.panel=panel;this.border=border;this.control=control;
-        VerticalScrollBarVisibility=ScrollBarVisibility.Auto;HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;
-        var root=new StackPanel{Margin=new Thickness(24)};Content=root;
+        var dock=new DockPanel{Margin=new Thickness(24)};Content=dock;
+        var root=new StackPanel();DockPanel.SetDock(root,Dock.Top);dock.Children.Add(root);
         root.Children.Add(Label("Button Mapping",25,text));
         status=Label("",13,muted);status.Margin=new Thickness(0,5,0,16);root.Children.Add(status);root.Children.Add(controllerPicker);controllerPicker.Margin=new Thickness(0,0,0,12);
-        var grid=new Grid();grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(3,GridUnitType.Star)});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(2,GridUnitType.Star)});root.Children.Add(grid);
+        root.Children.Add(Label("REMAP BUTTON",13,text));
+        mappingStatus=Label("Select a digital button",13,muted); root.Children.Add(mappingStatus);
+        mappingStatus.Margin=new Thickness(0,6,0,10);
+        var actions=new WrapPanel(); root.Children.Add(actions);
+        foreach(var b in new[]{applyMapping,swapMapping,disableMapping,resetMapping,resetAll}) { b.Background=control;b.Foreground=text;b.BorderBrush=border;b.Padding=new Thickness(10,6,10,6);b.Margin=new Thickness(0,0,6,6);actions.Children.Add(b); }
+        applyMapping.Click+=(s,e)=>OpenMapping(false);
+        swapMapping.Click+=(s,e)=>OpenMapping(true);
+        disableMapping.Click+=(s,e)=>{if(CanEdit()){var bridge=getBridge();bridge.Remapping=bridge.Remapping.With(selected,PadButton.None);RefreshMapping();UpdateButtons(lastButtons);}};
+        resetMapping.Click+=(s,e)=>{if(CanEdit()){var bridge=getBridge();bridge.Remapping=bridge.Remapping.With(selected,selected);RefreshMapping();}};
+        resetAll.Click+=(s,e)=>{getBridge().Remapping=ButtonRemapping.Identity;RefreshMapping();};
+        root.Children.Add(Label("Session only · Virtual output required · Physical input stays visible",12,muted));
+        var grid=new Grid();grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(3,GridUnitType.Star)});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(2,GridUnitType.Star)});dock.Children.Add(new ScrollViewer{Content=grid,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
         var left=new StackPanel();var right=new StackPanel{Margin=new Thickness(16,0,0,0)};grid.Children.Add(left);Grid.SetColumn(right,1);grid.Children.Add(right);
         modelTitle=Label("",16,text);left.Children.Add(modelTitle);
         var view=new Viewbox{Stretch=Stretch.Uniform,StretchDirection=StretchDirection.Both,Child=drawing,MaxHeight=420};
         left.Children.Add(new Border{Background=panel,BorderBrush=border,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,10,0,10),Child=view});
         var legend=new WrapPanel();left.Children.Add(legend);
-        foreach(var item in new[]{("Pressed",green),("Analog",cyan),("Trigger",amber),("Remapped",cyan)}){var l=Label("● "+item.Item1,12,item.Item2);l.Margin=new Thickness(0,0,12,6);legend.Children.Add(l);}
+        foreach(var item in new[]{("Pressed",green),("Analog",cyan),("Trigger",amber),("Remapped / swapped",cyan),("Disabled",amber)}){var l=Label("● "+item.Item1,12,item.Item2);l.Margin=new Thickness(0,0,12,6);legend.Children.Add(l);}
         
-        left.Children.Add(Label("REMAP BUTTON",13,text));
-        mappingStatus=Label("Select a digital button",13,muted); left.Children.Add(mappingStatus);
-        mappingStatus.Margin=new Thickness(0,6,0,10);
-        var actions=new WrapPanel(); left.Children.Add(actions);
-        foreach(var b in new[]{applyMapping,resetMapping,resetAll}) { b.Background=control;b.Foreground=text;b.BorderBrush=border;b.Padding=new Thickness(10,6,10,6);b.Margin=new Thickness(0,0,6,6);actions.Children.Add(b); }
-        applyMapping.Click+=(s,e)=>OpenMapping();
-        resetMapping.Click+=(s,e)=>{if(CanEdit()){var bridge=getBridge();bridge.Remapping=bridge.Remapping.With(selected,selected);RefreshMapping();}};
-        resetAll.Click+=(s,e)=>{getBridge().Remapping=ButtonRemapping.Identity;RefreshMapping();};
-        left.Children.Add(Label("Session only · Virtual output required · Physical input stays visible",12,muted));
         right.Children.Add(Label("BUTTON TEST",13,text));right.Children.Add(tiles);
         outputStatus=Label("",12,cyan);outputStatus.TextWrapping=TextWrapping.Wrap;outputStatus.Margin=new Thickness(3,8,3,0);right.Children.Add(outputStatus);
         var heading=Label("AXIS VALUES",13,text);heading.Margin=new Thickness(0,14,0,8);right.Children.Add(heading);
@@ -86,17 +91,17 @@ public sealed class ButtonMappingPage : ScrollViewer, IDisposable
     void Select(PadButton key){if(!lastButtons.Available||(lastButtons.Supported&key)==0)return;selected=key;RefreshMapping();UpdateButtons(lastButtons);}
     bool CanEdit()=>lastButtons.Available && ButtonRemapping.CanMap(selected) && (lastButtons.Supported&selected)!=0 && getBridge().PhysicalConnected;
     void RefreshMapping(){
-        bool enabled=CanEdit(); applyMapping.IsEnabled=resetMapping.IsEnabled=enabled;
+        bool enabled=CanEdit(); applyMapping.IsEnabled=resetMapping.IsEnabled=swapMapping.IsEnabled=disableMapping.IsEnabled=enabled;
         resetAll.IsEnabled=getBridge().PhysicalConnected;
         if(!enabled){mappingStatus.Text="Select a supported digital button";return;}
         var target=getBridge().Remapping.Destination(selected);
-        mappingStatus.Text=names[selected]+" → "+names[target]+(target==selected?"  ·  Default":"  ·  Remapped");
+        mappingStatus.Text=names[selected]+(target!=selected&&target!=PadButton.None&&getBridge().Remapping.Destination(target)==selected?" ↔ ":" → ")+NameOf(target)+(target==selected?"  ·  Default":target==PadButton.None?"  ·  Disabled":"  ·  Custom");
     }
-    void OpenMapping(){
+    void OpenMapping(bool swap){
         if(!CanEdit())return;
         var bridge=getBridge(); var source=selected; var supported=lastButtons.Supported;
-        var target=bridge.Remapping.Destination(source); bool cancel=false;
-        var win=new Window{Title="Map button",Width=680,Height=570,MinWidth=480,MinHeight=420,Background=panel,Foreground=text,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+        var target=swap?source:bridge.Remapping.Destination(source); if(target==PadButton.None)target=source; bool cancel=false;
+        var win=new Window{Title=swap?"Swap buttons":"Map button",Width=680,Height=570,MinWidth=480,MinHeight=420,Background=panel,Foreground=text,WindowStartupLocation=WindowStartupLocation.CenterOwner};
         var owner=Window.GetWindow(this);if(owner!=null)win.Owner=owner;
         var root=new DockPanel{Margin=new Thickness(20)};win.Content=root;
         var header=new StackPanel();DockPanel.SetDock(header,Dock.Top);root.Children.Add(header);
@@ -110,7 +115,7 @@ public sealed class ButtonMappingPage : ScrollViewer, IDisposable
         var localShapes=new Dictionary<PadButton,Shape>();var localSticks=new List<(Ellipse Dot,double X,double Y)>();
         var choiceButtons=new Dictionary<PadButton,Button>();
         ControllerArtwork? art=null;
-        void Paint(){summary.Text=names[source]+" → "+names[target];foreach(var kv in localShapes){if(art!=null&&art.Original.TryGetValue(kv.Key,out var original)){kv.Value.Fill=kv.Key==target?accent:original.Fill;kv.Value.Stroke=kv.Key==target?accent:original.Stroke;kv.Value.Opacity=ButtonRemapping.CanMap(kv.Key)&&(supported&kv.Key)!=0?1:.45;}}foreach(var kv in choiceButtons){kv.Value.BorderBrush=kv.Key==target?accent:border;kv.Value.Foreground=kv.Key==target?accent:text;}}
+        void Paint(){summary.Text=names[source]+(swap?" ↔ ":" → ")+NameOf(target);foreach(var kv in localShapes){if(art!=null&&art.Original.TryGetValue(kv.Key,out var original)){kv.Value.Fill=kv.Key==target?accent:original.Fill;kv.Value.Stroke=kv.Key==target?accent:original.Stroke;kv.Value.Opacity=ButtonRemapping.CanMap(kv.Key)&&(supported&kv.Key)!=0?1:.45;}}foreach(var kv in choiceButtons){kv.Value.BorderBrush=kv.Key==target?accent:border;kv.Value.Foreground=kv.Key==target?accent:text;}}
         void Choose(PadButton key){if(ButtonRemapping.CanMap(key)&&(supported&key)!=0){target=key;Paint();}}
         Button Make(string label){return new Button{Content=label,Background=control,Foreground=text,BorderBrush=border,Padding=new Thickness(12,7,12,7),Margin=new Thickness(3)};}
         art=new ControllerArtwork(canvas,text,muted,panel,control,cyan,localShapes,localSticks,Choose);
@@ -121,7 +126,7 @@ public sealed class ButtonMappingPage : ScrollViewer, IDisposable
         if(hasArt)root.Children.Add(new Viewbox{Child=canvas,Stretch=Stretch.Uniform,Margin=new Thickness(0,10,0,10)});else root.Children.Add(Label("Choose a target below",16,muted));
         win.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape){cancel=true;e.Handled=true;win.Close();}};
         Paint();win.ShowDialog();
-        if(!cancel&&ReferenceEquals(getBridge(),bridge)&&bridge.PhysicalConnected&&(bridge.Latest.Buttons.Supported&source)!=0&&(bridge.Latest.Buttons.Supported&target)!=0)bridge.Remapping=bridge.Remapping.With(source,target);
+        if(!cancel&&ReferenceEquals(getBridge(),bridge)&&bridge.PhysicalConnected&&(bridge.Latest.Buttons.Supported&source)!=0&&(bridge.Latest.Buttons.Supported&target)!=0)bridge.Remapping=swap?(source==target?bridge.Remapping:bridge.Remapping.Swap(source,target)):bridge.Remapping.With(source,target);
         RefreshMapping();UpdateButtons(lastButtons);
     }
     void Build(string model){
@@ -143,13 +148,13 @@ public sealed class ButtonMappingPage : ScrollViewer, IDisposable
         var activeMappings=new List<string>();
         foreach(var kv in cards){
             var key=kv.Key;bool supported=sample.Available&&(sample.Supported&key)!=0;bool active=supported&&(sample.Pressed&key)!=0;
-            var target=map.Destination(key);bool mapped=target!=key;bool mappedActive=supported&&(output&key)!=0&&!active;
-            if(active&&mapped)activeMappings.Add(names[key]+" → "+names[target]);
-            kv.Value.Label.Text=names[key]+(mapped?" → "+names[target]:"");
-            kv.Value.Card.Opacity=supported?1:.35;kv.Value.Card.BorderBrush=active?green:mappedActive?cyan:key==selected?accent:mapped?cyan:border;
+            var target=map.Destination(key);bool mapped=target!=key;bool disabled=target==PadButton.None;bool swapped=mapped&&!disabled&&map.Destination(target)==key;var mark=disabled?amber:cyan;bool mappedActive=supported&&(output&key)!=0&&!active;
+            if(active&&mapped)activeMappings.Add(names[key]+(swapped?" ↔ ":" → ")+NameOf(target));
+            kv.Value.Label.Text=names[key]+(mapped?(swapped?" ↔ ":" → ")+NameOf(target):"");
+            kv.Value.Card.Opacity=supported?1:.35;kv.Value.Card.BorderBrush=active?green:mappedActive?cyan:key==selected?accent:mapped?mark:border;
             kv.Value.Card.Background=active?green:mappedActive?cyan:control;kv.Value.Label.Foreground=active||mappedActive?Brushes.Black:text;
-            kv.Value.Card.ToolTip=supported?(mapped?"Remapped to "+names[target]:active?"Pressed":"Released"):"Unavailable";
-            if(shapes.TryGetValue(key,out var shape)&&artwork!=null&&artwork.Original.TryGetValue(key,out var original)){shape.Fill=active?green:mappedActive?cyan:original.Fill;shape.Stroke=active?green:mappedActive?cyan:key==selected?accent:mapped?cyan:original.Stroke;shape.StrokeThickness=original.Thickness;}
+            kv.Value.Card.ToolTip=supported?(mapped?(disabled?"Disabled":swapped?"Swapped with "+NameOf(target):"Remapped to "+NameOf(target)):active?"Pressed":"Released"):"Unavailable";
+            if(shapes.TryGetValue(key,out var shape)&&artwork!=null&&artwork.Original.TryGetValue(key,out var original)){shape.Fill=active?green:mappedActive?cyan:original.Fill;shape.Stroke=active?green:mappedActive?cyan:key==selected?accent:mapped?mark:original.Stroke;shape.StrokeThickness=original.Thickness;}
         }
         outputStatus.Text=(bridge.VirtualConnected?"Mapped output (preview)":"Mapped preview · Virtual output off")+"\n"+(activeMappings.Count==0?"No remapped button pressed":string.Join(" · ",activeMappings));
     }

@@ -12,7 +12,8 @@ public sealed class ButtonRemapping
     ButtonRemapping(PadButton[] d) { destinations=d; IsIdentity=true; for(int i=0;i<18;i++) if(d[i]!=(PadButton)(1u<<i)) IsIdentity=false; }
     public static bool CanMap(PadButton b) { uint v=(uint)b; return v!=0&&(v&(v-1))==0&&(b&Eligible)!=0; }
     public PadButton Destination(PadButton b) { if(!CanMap(b)) return b; return destinations[System.Numerics.BitOperations.TrailingZeroCount((uint)b)]; }
-    public ButtonRemapping With(PadButton source,PadButton target) { if(!CanMap(source)||!CanMap(target)) throw new ArgumentException("Unsupported mapping"); var d=(PadButton[])destinations.Clone(); d[System.Numerics.BitOperations.TrailingZeroCount((uint)source)]=target; return new(d); }
+    public ButtonRemapping With(PadButton source,PadButton target) { if(!CanMap(source)||(target!=PadButton.None&&!CanMap(target))) throw new ArgumentException("Unsupported mapping"); var d=(PadButton[])destinations.Clone(); d[System.Numerics.BitOperations.TrailingZeroCount((uint)source)]=target; return new(d); }
+    public ButtonRemapping Swap(PadButton first,PadButton second) { if(!CanMap(first)||!CanMap(second)) throw new ArgumentException("Unsupported swap"); return With(first,second).With(second,first); }
     public PadButton Apply(PadButton pressed) { if(IsIdentity)return pressed; PadButton result=pressed&~Eligible; for(int i=0;i<18;i++) { var bit=(PadButton)(1u<<i); if((pressed&Eligible&bit)!=0) result|=destinations[i]; } return result; }
     static int Hat(PadButton b) { int x=((b&PadButton.DPadRight)!=0?1:0)-((b&PadButton.DPadLeft)!=0?1:0), y=((b&PadButton.DPadDown)!=0?1:0)-((b&PadButton.DPadUp)!=0?1:0); return (x,y) switch {(0,-1)=>0,(1,-1)=>1,(1,0)=>2,(1,1)=>3,(0,1)=>4,(-1,1)=>5,(-1,0)=>6,(-1,-1)=>7,_=>8}; }
     static int B(PadButton b,PadButton key,int mask)=>(b&key)!=0?mask:0;

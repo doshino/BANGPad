@@ -54,6 +54,9 @@ public static class ControllerSelfTests
             m.WriteNative("dualshock-4-v2",p,new ButtonSample(true,PadButton.FaceSouth,ButtonRemapping.Eligible));
             if(p[4]!=24||p[5]!=0xcc||p[6]!=3||p[7]!=123)throw new Exception("Native mapping mismatch");
         });
+        Test("Disable preserves other buttons",()=>{var m=ButtonRemapping.Identity.With(PadButton.FaceSouth,PadButton.None);if(m.Apply(PadButton.FaceSouth|PadButton.FaceWest)!=PadButton.FaceWest)throw new Exception("Disable mismatch");});
+        Test("Swap is simultaneous",()=>{var m=ButtonRemapping.Identity.Swap(PadButton.FaceSouth,PadButton.FaceWest);if(m.Apply(PadButton.FaceSouth)!=PadButton.FaceWest||m.Apply(PadButton.FaceWest)!=PadButton.FaceSouth||m.Apply(PadButton.FaceSouth|PadButton.FaceWest)!=(PadButton.FaceSouth|PadButton.FaceWest))throw new Exception("Swap mismatch");});
+        Test("Disable native DS4",()=>{var m=ButtonRemapping.Identity.With(PadButton.FaceSouth,PadButton.None);var p=new byte[63];p[5]=0xcc;m.WriteNative("dualshock-4-v2",p,new ButtonSample(true,PadButton.FaceSouth,ButtonRemapping.Eligible));if(p[4]!=8||p[5]!=0xcc)throw new Exception("Native disable mismatch");});
         Test("XInput signed axes",()=>{
             var r=new byte[12];
             BinaryPrimitives.WriteInt16LittleEndian(r.AsSpan(4),short.MinValue);
