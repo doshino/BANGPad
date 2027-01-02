@@ -12,6 +12,7 @@ public sealed class Bridge
     public ButtonRemapping Remapping { get => pair.Mapping ?? ButtonRemapping.Identity; set => pair = pair with { Mapping = value.IsIdentity && value.Threshold==50 ? null : value }; }
     sealed record BindRequest(BindSequence? Sequence, BindActivation? Activation=null, GameBind? Game=null);
     BindRequest? bindRequest;
+    BindRequest? armedBind;
     public bool QueueBindTest(BindSequence sequence)
     {
         if(!PhysicalConnected || !VirtualConnected || !VirtualRequested || SwitchingOutput)return false;
@@ -20,15 +21,19 @@ public sealed class Bridge
     }
     public bool QueueActivationTest(BindActivation activation)
     {
-        if(!PhysicalConnected || !VirtualConnected || !VirtualRequested || SwitchingOutput)return false;
-        Interlocked.Exchange(ref bindRequest,new BindRequest(null,activation));return true;
+        if(!PhysicalConnected || SwitchingOutput)return false;
+        var request=new BindRequest(null,activation);
+        Volatile.Write(ref armedBind,request);
+        Interlocked.Exchange(ref bindRequest,request);return true;
     }
     public bool QueueGameBind(GameBind game)
     {
-        if(!game.Valid || !PhysicalConnected || !VirtualConnected || !VirtualRequested || SwitchingOutput)return false;
-        Interlocked.Exchange(ref bindRequest,new BindRequest(null,null,game));return true;
+        if(!game.Valid || !PhysicalConnected || SwitchingOutput)return false;
+        var request=new BindRequest(null,null,game);
+        Volatile.Write(ref armedBind,request);
+        Interlocked.Exchange(ref bindRequest,request);return true;
     }
-    public void CancelBindTest()=>Interlocked.Exchange(ref bindRequest,new BindRequest(null));
+    public void CancelBindTest(){Volatile.Write(ref armedBind,null);Interlocked.Exchange(ref bindRequest,new BindRequest(null));}
     volatile StickPair pair = new(new Tuning(), new Tuning());
     public StickPair Tunings => pair;
     public void SetTunings(StickPair value) => pair = value;
@@ -174,6 +179,7 @@ public sealed class Bridge
         var bindEngine = new BindEngine();
         var activationRuntime = new BindActivationRuntime();
         var gameRuntime = new GameBindRuntime();
+        Volatile.Write(ref armedBind,null);
         Interlocked.Exchange(ref bindRequest,null);
 
         PhysicalConnected = false;
@@ -191,7 +197,7 @@ public sealed class Bridge
         {
             activationRuntime.Configure(null,bindEngine);
                             gameRuntime.Configure(null);
-            Interlocked.Exchange(ref bindRequest,null);
+            Interlocked.Exchange(ref bindRequest,Volatile.Read(ref armedBind));
             var pad = virtualPad;
             virtualPad = null;
 
@@ -465,6 +471,7 @@ public sealed class Bridge
         finally
         {
             VirtualRequested = false;
+            Volatile.Write(ref armedBind,null);
 
             StopVirtual();
 
