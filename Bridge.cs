@@ -10,7 +10,7 @@ namespace StickLab;
 public sealed class Bridge
 {
     public ButtonRemapping Remapping { get => pair.Mapping ?? ButtonRemapping.Identity; set => pair = pair with { Mapping = value.IsIdentity && value.Threshold==50 ? null : value }; }
-    sealed record BindRequest(BindSequence? Sequence, BindActivation? Activation=null);
+    sealed record BindRequest(BindSequence? Sequence, BindActivation? Activation=null, GameBind? Game=null);
     BindRequest? bindRequest;
     public bool QueueBindTest(BindSequence sequence)
     {
@@ -22,6 +22,11 @@ public sealed class Bridge
     {
         if(!PhysicalConnected || !VirtualConnected || !VirtualRequested || SwitchingOutput)return false;
         Interlocked.Exchange(ref bindRequest,new BindRequest(null,activation));return true;
+    }
+    public bool QueueGameBind(GameBind game)
+    {
+        if(!game.Valid || !PhysicalConnected || !VirtualConnected || !VirtualRequested || SwitchingOutput)return false;
+        Interlocked.Exchange(ref bindRequest,new BindRequest(null,null,game));return true;
     }
     public void CancelBindTest()=>Interlocked.Exchange(ref bindRequest,new BindRequest(null));
     volatile StickPair pair = new(new Tuning(), new Tuning());
@@ -168,6 +173,7 @@ public sealed class Bridge
         VirtualDevice? virtualPad = null;
         var bindEngine = new BindEngine();
         var activationRuntime = new BindActivationRuntime();
+        var gameRuntime = new GameBindRuntime();
         Interlocked.Exchange(ref bindRequest,null);
 
         PhysicalConnected = false;
@@ -184,6 +190,7 @@ public sealed class Bridge
         void StopVirtual()
         {
             activationRuntime.Configure(null,bindEngine);
+                            gameRuntime.Configure(null);
             Interlocked.Exchange(ref bindRequest,null);
             var pad = virtualPad;
             virtualPad = null;
@@ -377,14 +384,17 @@ public sealed class Bridge
                         if(request != null)
                         {
                             activationRuntime.Configure(null,bindEngine);
+                            gameRuntime.Configure(null);
                             if(VirtualRequested && (activeProfile!=profile || BindDigitalOutput.NativeSupported(profile)))
                             {
-                                if(request.Activation is {} activation) activationRuntime.Configure(activation,bindEngine);
+                                if(request.Game is {} game) gameRuntime.Configure(game);
+                                else if(request.Activation is {} activation) activationRuntime.Configure(activation,bindEngine);
                                 else if(request.Sequence is {} sequence) bindEngine.Start(sequence,nowMs);
                             }
                         }
                         var overlay = activationRuntime.Advance(buttons,nowMs,bindEngine);
-                        var analog = bindEngine.Analog;
+                        overlay |= gameRuntime.Advance(buttons,nowMs);
+                        var analog = gameRuntime.Analog == default ? bindEngine.Analog : gameRuntime.Analog;
                         var axes = analog.Apply(new ControllerState(left.x,left.y,right.x,right.y));
                         if(analog.LX.HasValue || analog.LY.HasValue || analog.RX.HasValue || analog.RY.HasValue) adapter.WritePayload(report,payload,axes);
                         if (activeProfile == profile) { if (triggerChanged) TriggerTuning.WriteNative(profile, payload, processedTriggers.Left, processedTriggers.Right, leftChanged, rightChanged); mapping.WriteNative(profile, payload, buttons, processedTriggers); BindDigitalOutput.WriteNative(profile,payload,overlay); if(analog.LT.HasValue || analog.RT.HasValue) TriggerTuning.WriteNative(profile,payload,analog.LT??0,analog.RT??0,analog.LT.HasValue,analog.RT.HasValue); virtualPad.Submit(payload); }

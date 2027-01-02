@@ -126,3 +126,31 @@ public sealed class BindActivationRuntime
         return output;
     }
 }
+
+// Presets use absolute elapsed time rather than restarting each rounded cycle.
+public sealed record GameBind(PadButton Activation, PadButton Jump, PadButton Roll, BindAnalog Direction, int Cps)
+{
+    public bool Valid => Single(Activation) && Single(Jump) && (Roll==0 || Single(Roll)) && Activation!=Jump && Activation!=Roll && Jump!=Roll && Direction.Valid && (Roll!=0 ? Cps==0 : Cps>=5 && Cps<=60);
+    static bool Single(PadButton b) => b!=0 && (b & BindDigitalOutput.Supported)==b && (((uint)b & ((uint)b-1))==0);
+}
+public sealed class GameBindRuntime
+{
+    GameBind? config;
+    bool ready, held;
+    long start;
+    public BindAnalog Analog {get; private set;}
+    public void Configure(GameBind? value){config=value;ready=held=false;Analog=default;}
+    public PadButton Advance(ButtonSample sample,long now)
+    {
+        Analog=default;
+        var c=config;
+        if(c==null || !sample.Available || (sample.Supported & c.Activation)!=c.Activation){ready=held=false;return 0;}
+        bool down=(sample.Pressed & c.Activation)!=0;
+        if(!down){ready=true;held=false;return 0;}
+        if(!ready)return 0;
+        if(!held){held=true;start=now;}
+        Analog=c.Direction;
+        if(c.Roll!=0)return c.Jump|c.Roll;
+        return ((Math.Max(0,now-start)%1000)*c.Cps%1000)<500 ? c.Jump : 0;
+    }
+}
