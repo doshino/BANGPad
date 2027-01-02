@@ -34,6 +34,11 @@ public sealed class ButtonMappingPage : ScrollViewer, IDisposable
     string currentModel="\0";
     Bridge? previousBridge;
     PadButton selected;
+    readonly TextBlock outputStatus;
+    readonly TextBlock mappingStatus;
+    readonly Button applyMapping = new(){Content="Map button"};
+    readonly Button resetMapping = new(){Content="Restore selected"};
+    readonly Button resetAll = new(){Content="Restore all"};
     ButtonSample lastButtons;
     public ButtonMappingPage(Func<Bridge> getBridge,Func<string> getModel,Brush text,Brush muted,Brush accent,Brush panel,Brush border,Brush control, Func<(string Path,string Model,bool Selected)[]> getControllers, Action<string> selectController, Func<bool> canSelect)
     {
@@ -48,10 +53,19 @@ public sealed class ButtonMappingPage : ScrollViewer, IDisposable
         var view=new Viewbox{Stretch=Stretch.Uniform,StretchDirection=StretchDirection.Both,Child=drawing,MaxHeight=420};
         left.Children.Add(new Border{Background=panel,BorderBrush=border,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,10,0,10),Child=view});
         var legend=new WrapPanel();left.Children.Add(legend);
-        foreach(var item in new[]{("Pressed",green),("Analog",cyan),("Trigger",amber)}){var l=Label("● "+item.Item1,12,item.Item2);l.Margin=new Thickness(0,0,12,6);legend.Children.Add(l);}
+        foreach(var item in new[]{("Pressed",green),("Analog",cyan),("Trigger",amber),("Remapped",cyan)}){var l=Label("● "+item.Item1,12,item.Item2);l.Margin=new Thickness(0,0,12,6);legend.Children.Add(l);}
         
-        left.Children.Add(Label("Physical input only · Remapping coming in Alpha 5.3",12,muted));
+        left.Children.Add(Label("REMAP BUTTON",13,text));
+        mappingStatus=Label("Select a digital button",13,muted); left.Children.Add(mappingStatus);
+        mappingStatus.Margin=new Thickness(0,6,0,10);
+        var actions=new WrapPanel(); left.Children.Add(actions);
+        foreach(var b in new[]{applyMapping,resetMapping,resetAll}) { b.Background=control;b.Foreground=text;b.BorderBrush=border;b.Padding=new Thickness(10,6,10,6);b.Margin=new Thickness(0,0,6,6);actions.Children.Add(b); }
+        applyMapping.Click+=(s,e)=>OpenMapping();
+        resetMapping.Click+=(s,e)=>{if(CanEdit()){var bridge=getBridge();bridge.Remapping=bridge.Remapping.With(selected,selected);RefreshMapping();}};
+        resetAll.Click+=(s,e)=>{getBridge().Remapping=ButtonRemapping.Identity;RefreshMapping();};
+        left.Children.Add(Label("Session only · Virtual output required · Physical input stays visible",12,muted));
         right.Children.Add(Label("BUTTON TEST",13,text));right.Children.Add(tiles);
+        outputStatus=Label("",12,cyan);outputStatus.TextWrapping=TextWrapping.Wrap;outputStatus.Margin=new Thickness(3,8,3,0);right.Children.Add(outputStatus);
         var heading=Label("AXIS VALUES",13,text);heading.Margin=new Thickness(0,14,0,8);right.Children.Add(heading);
         string[] labels={"LX","LY","RX","RY","LT / L2","RT / R2"};
         for(int i=0;i<6;i++){
@@ -69,7 +83,47 @@ public sealed class ButtonMappingPage : ScrollViewer, IDisposable
     void Rect(PadButton key,double x,double y,double w,double h,string label)=>Register(key,new Rectangle{RadiusX=5,RadiusY=5},x,y,w,h,label);
     void Stick(PadButton key,double x,double y){Place(new Ellipse{Width=68,Height=68,Stroke=muted,StrokeThickness=1,IsHitTestVisible=false},x-34,y-34);Round(key,x,y,25,"");var dot=new Ellipse{Width=9,Height=9,Fill=cyan,IsHitTestVisible=false};Place(dot,x-4.5,y-4.5);sticks.Add((dot,x,y));}
     void Dpad(double x,double y){Rect(PadButton.DPadUp,x-12,y-36,24,23,"↑");Rect(PadButton.DPadDown,x-12,y+13,24,23,"↓");Rect(PadButton.DPadLeft,x-36,y-12,23,24,"←");Rect(PadButton.DPadRight,x+13,y-12,23,24,"→");}
-    void Select(PadButton key){if(!lastButtons.Available||(lastButtons.Supported&key)==0)return;selected=key;UpdateButtons(lastButtons);}
+    void Select(PadButton key){if(!lastButtons.Available||(lastButtons.Supported&key)==0)return;selected=key;RefreshMapping();UpdateButtons(lastButtons);}
+    bool CanEdit()=>lastButtons.Available && ButtonRemapping.CanMap(selected) && (lastButtons.Supported&selected)!=0 && getBridge().PhysicalConnected;
+    void RefreshMapping(){
+        bool enabled=CanEdit(); applyMapping.IsEnabled=resetMapping.IsEnabled=enabled;
+        resetAll.IsEnabled=getBridge().PhysicalConnected;
+        if(!enabled){mappingStatus.Text="Select a supported digital button";return;}
+        var target=getBridge().Remapping.Destination(selected);
+        mappingStatus.Text=names[selected]+" → "+names[target]+(target==selected?"  ·  Default":"  ·  Remapped");
+    }
+    void OpenMapping(){
+        if(!CanEdit())return;
+        var bridge=getBridge(); var source=selected; var supported=lastButtons.Supported;
+        var target=bridge.Remapping.Destination(source); bool cancel=false;
+        var win=new Window{Title="Map button",Width=680,Height=570,MinWidth=480,MinHeight=420,Background=panel,Foreground=text,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+        var owner=Window.GetWindow(this);if(owner!=null)win.Owner=owner;
+        var root=new DockPanel{Margin=new Thickness(20)};win.Content=root;
+        var header=new StackPanel();DockPanel.SetDock(header,Dock.Top);root.Children.Add(header);
+        header.Children.Add(Label("Select target button",23,text));
+        header.Children.Add(Label("Click a button on the controller. Closing applies your selection.",12,muted));
+        var summary=Label("",18,text);header.Children.Add(summary);
+        var footer=new StackPanel();DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);
+        var choices=new WrapPanel();footer.Children.Add(choices);
+        var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};footer.Children.Add(buttons);
+        var canvas=new Canvas{Width=500,Height=350};
+        var localShapes=new Dictionary<PadButton,Shape>();var localSticks=new List<(Ellipse Dot,double X,double Y)>();
+        var choiceButtons=new Dictionary<PadButton,Button>();
+        ControllerArtwork? art=null;
+        void Paint(){summary.Text=names[source]+" → "+names[target];foreach(var kv in localShapes){if(art!=null&&art.Original.TryGetValue(kv.Key,out var original)){kv.Value.Fill=kv.Key==target?accent:original.Fill;kv.Value.Stroke=kv.Key==target?accent:original.Stroke;kv.Value.Opacity=ButtonRemapping.CanMap(kv.Key)&&(supported&kv.Key)!=0?1:.45;}}foreach(var kv in choiceButtons){kv.Value.BorderBrush=kv.Key==target?accent:border;kv.Value.Foreground=kv.Key==target?accent:text;}}
+        void Choose(PadButton key){if(ButtonRemapping.CanMap(key)&&(supported&key)!=0){target=key;Paint();}}
+        Button Make(string label){return new Button{Content=label,Background=control,Foreground=text,BorderBrush=border,Padding=new Thickness(12,7,12,7),Margin=new Thickness(3)};}
+        art=new ControllerArtwork(canvas,text,muted,panel,control,cyan,localShapes,localSticks,Choose);
+        bool hasArt=art.Build(currentModel);
+        foreach(var kv in names){if(!ButtonRemapping.CanMap(kv.Key)||(supported&kv.Key)==0)continue;var key=kv.Key;var b=Make(kv.Value);b.Click+=(s,e)=>Choose(key);choices.Children.Add(b);choiceButtons[key]=b;}
+        var cancelButton=Make("Cancel");cancelButton.Click+=(s,e)=>{cancel=true;win.Close();};buttons.Children.Add(cancelButton);
+        var apply=Make("Apply");apply.IsDefault=true;apply.Click+=(s,e)=>win.Close();buttons.Children.Add(apply);
+        if(hasArt)root.Children.Add(new Viewbox{Child=canvas,Stretch=Stretch.Uniform,Margin=new Thickness(0,10,0,10)});else root.Children.Add(Label("Choose a target below",16,muted));
+        win.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape){cancel=true;e.Handled=true;win.Close();}};
+        Paint();win.ShowDialog();
+        if(!cancel&&ReferenceEquals(getBridge(),bridge)&&bridge.PhysicalConnected&&(bridge.Latest.Buttons.Supported&source)!=0&&(bridge.Latest.Buttons.Supported&target)!=0)bridge.Remapping=bridge.Remapping.With(source,target);
+        RefreshMapping();UpdateButtons(lastButtons);
+    }
     void Build(string model){
         drawing.Children.Clear();tiles.Children.Clear();cards.Clear();shapes.Clear();names.Clear();sticks.Clear();artwork=null;selected=PadButton.None;
         string m=model.ToLowerInvariant();bool ds3=m.Contains("dualshock 3"),ds4=m.Contains("dualshock 4"),ps5=m.Contains("dualsense"),edge=m.Contains("edge"),xbox=m.Contains("xbox")||m.Contains("xinput"),x360=m.Contains("360");bool nintendo=m.Contains("switch pro"); xbox=xbox||nintendo||m.Contains("stadia")||m.Contains("f310")||m.Contains("logitech");
@@ -82,8 +136,22 @@ public sealed class ButtonMappingPage : ScrollViewer, IDisposable
 
     }
     void UpdateButtons(ButtonSample sample){
-        foreach(var kv in cards){bool supported=sample.Available&&(sample.Supported&kv.Key)!=0;bool active=supported&&(sample.Pressed&kv.Key)!=0;kv.Value.Card.Opacity=supported?1:.35;kv.Value.Card.BorderBrush=active?green:border;kv.Value.Card.Background=active?green:control;kv.Value.Label.Foreground=active?Brushes.Black:text;kv.Value.Card.ToolTip=supported?(active?"Pressed":"Released"):"Unavailable";if(shapes.TryGetValue(kv.Key,out var shape)){if(artwork!=null && artwork.Original.TryGetValue(kv.Key,out var original)){shape.Fill=active?green:original.Fill;shape.Stroke=active?green:original.Stroke;shape.StrokeThickness=original.Thickness;}}}
-        
+        var bridge=getBridge();var map=bridge.Remapping;
+        var output=map.Apply(sample.Pressed);
+        if((output&(PadButton.DPadUp|PadButton.DPadDown))==(PadButton.DPadUp|PadButton.DPadDown))output&=~(PadButton.DPadUp|PadButton.DPadDown);
+        if((output&(PadButton.DPadLeft|PadButton.DPadRight))==(PadButton.DPadLeft|PadButton.DPadRight))output&=~(PadButton.DPadLeft|PadButton.DPadRight);
+        var activeMappings=new List<string>();
+        foreach(var kv in cards){
+            var key=kv.Key;bool supported=sample.Available&&(sample.Supported&key)!=0;bool active=supported&&(sample.Pressed&key)!=0;
+            var target=map.Destination(key);bool mapped=target!=key;bool mappedActive=supported&&(output&key)!=0&&!active;
+            if(active&&mapped)activeMappings.Add(names[key]+" → "+names[target]);
+            kv.Value.Label.Text=names[key]+(mapped?" → "+names[target]:"");
+            kv.Value.Card.Opacity=supported?1:.35;kv.Value.Card.BorderBrush=active?green:mappedActive?cyan:key==selected?accent:mapped?cyan:border;
+            kv.Value.Card.Background=active?green:mappedActive?cyan:control;kv.Value.Label.Foreground=active||mappedActive?Brushes.Black:text;
+            kv.Value.Card.ToolTip=supported?(mapped?"Remapped to "+names[target]:active?"Pressed":"Released"):"Unavailable";
+            if(shapes.TryGetValue(key,out var shape)&&artwork!=null&&artwork.Original.TryGetValue(key,out var original)){shape.Fill=active?green:mappedActive?cyan:original.Fill;shape.Stroke=active?green:mappedActive?cyan:key==selected?accent:mapped?cyan:original.Stroke;shape.StrokeThickness=original.Thickness;}
+        }
+        outputStatus.Text=(bridge.VirtualConnected?"Mapped output (preview)":"Mapped preview · Virtual output off")+"\n"+(activeMappings.Count==0?"No remapped button pressed":string.Join(" · ",activeMappings));
     }
     void RefreshPicker(){
         var items=getControllers();var key=string.Join("|",System.Linq.Enumerable.Select(items,i=>i.Path+":"+i.Selected));
@@ -92,7 +160,7 @@ public sealed class ButtonMappingPage : ScrollViewer, IDisposable
     }
     void Tick(object? sender,EventArgs e)=>Refresh();
     void Refresh(){RefreshPicker();var bridge=getBridge();bool connected=bridge.PhysicalConnected;string model=connected?getModel():"";if(model!=currentModel||!ReferenceEquals(previousBridge,bridge)){currentModel=model;previousBridge=bridge;Build(model);modelTitle.Text=connected?model:"No controller";}
-        var s=connected?bridge.Latest:default;lastButtons=s.Buttons;if(!lastButtons.Available||(lastButtons.Supported&selected)==0)selected=PadButton.None;
+        var s=connected?bridge.Latest:default;var old=lastButtons;lastButtons=s.Buttons;if(!lastButtons.Available||(lastButtons.Supported&selected)==0)selected=PadButton.None;if(old.Available!=lastButtons.Available||old.Supported!=lastButtons.Supported||selected==PadButton.None)RefreshMapping();
         status.Text=!connected?"Waiting for controller":lastButtons.Available?"Physical input · Live":"Button monitoring unavailable for this adapter";UpdateButtons(lastButtons);
         double[] a={s.X,s.Y,s.RX,s.RY,s.Triggers.LeftOutput,s.Triggers.RightOutput};for(int i=0;i<6;i++){double v=double.IsFinite(a[i])?Math.Clamp(a[i],i<4?-1:0,1):0;axes[i].Value=v;values[i].Text=i>=4&&!s.Triggers.Available?"—":v.ToString("0.00");}
         artwork?.MoveSticks(a[0],a[1],a[2],a[3]);

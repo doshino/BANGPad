@@ -41,6 +41,19 @@ public static class ControllerSelfTests
             Sony(new DualSenseAdapter(edge,true),0x31,78,2);
         }
         var xbox=new XInputAdapter();
+        Test("Remapping identity and one-way",()=>{
+            var m=ButtonRemapping.Identity.With(PadButton.FaceSouth,PadButton.FaceWest);
+            if(m.Apply(PadButton.FaceSouth)!=PadButton.FaceWest || m.Apply(PadButton.FaceWest)!=PadButton.FaceWest || m.Apply(PadButton.None)!=PadButton.None)throw new Exception("Mapping mismatch");
+        });
+        Test("Remapping simultaneous and non-recursive",()=>{
+            var m=ButtonRemapping.Identity.With(PadButton.FaceSouth,PadButton.FaceWest).With(PadButton.FaceWest,PadButton.FaceNorth);
+            if(m.Apply(PadButton.FaceSouth|PadButton.LeftTrigger)!=(PadButton.FaceWest|PadButton.LeftTrigger)||m.Apply(PadButton.FaceSouth|PadButton.FaceWest)!=(PadButton.FaceWest|PadButton.FaceNorth))throw new Exception("Mapping mismatch");
+        });
+        Test("Remapping native DS4 preserves trigger and special",()=>{
+            var m=ButtonRemapping.Identity.With(PadButton.FaceSouth,PadButton.FaceWest);var p=new byte[63];p[5]=0xcc;p[6]=3;p[7]=123;
+            m.WriteNative("dualshock-4-v2",p,new ButtonSample(true,PadButton.FaceSouth,ButtonRemapping.Eligible));
+            if(p[4]!=24||p[5]!=0xcc||p[6]!=3||p[7]!=123)throw new Exception("Native mapping mismatch");
+        });
         Test("XInput signed axes",()=>{
             var r=new byte[12];
             BinaryPrimitives.WriteInt16LittleEndian(r.AsSpan(4),short.MinValue);
