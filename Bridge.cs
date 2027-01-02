@@ -10,13 +10,18 @@ namespace StickLab;
 public sealed class Bridge
 {
     public ButtonRemapping Remapping { get => pair.Mapping ?? ButtonRemapping.Identity; set => pair = pair with { Mapping = value.IsIdentity && value.Threshold==50 ? null : value }; }
-    sealed record BindRequest(BindSequence? Sequence);
+    sealed record BindRequest(BindSequence? Sequence, BindActivation? Activation=null);
     BindRequest? bindRequest;
     public bool QueueBindTest(BindSequence sequence)
     {
         if(!PhysicalConnected || !VirtualConnected || !VirtualRequested || SwitchingOutput)return false;
         for(int i=0;i<sequence.Count;i++)if(((sequence[i].Press|sequence[i].Release)&~BindDigitalOutput.Supported)!=0)return false;
         Interlocked.Exchange(ref bindRequest,new BindRequest(sequence));return true;
+    }
+    public bool QueueActivationTest(BindActivation activation)
+    {
+        if(!PhysicalConnected || !VirtualConnected || !VirtualRequested || SwitchingOutput)return false;
+        Interlocked.Exchange(ref bindRequest,new BindRequest(null,activation));return true;
     }
     public void CancelBindTest()=>Interlocked.Exchange(ref bindRequest,new BindRequest(null));
     volatile StickPair pair = new(new Tuning(), new Tuning());
@@ -162,6 +167,7 @@ public sealed class Bridge
         var adapter = ControllerRegistry.Resolve(path);
         VirtualDevice? virtualPad = null;
         var bindEngine = new BindEngine();
+        var activationRuntime = new BindActivationRuntime();
         Interlocked.Exchange(ref bindRequest,null);
 
         PhysicalConnected = false;
@@ -177,7 +183,7 @@ public sealed class Bridge
 
         void StopVirtual()
         {
-            bindEngine.Cancel();
+            activationRuntime.Configure(null,bindEngine);
             Interlocked.Exchange(ref bindRequest,null);
             var pad = virtualPad;
             virtualPad = null;
@@ -368,18 +374,29 @@ public sealed class Bridge
                         var mapping = tuning.Mapping ?? ButtonRemapping.Identity;
                         var request = Interlocked.Exchange(ref bindRequest,null);
                         long nowMs = (long)Stopwatch.GetElapsedTime(0,arrival).TotalMilliseconds;
-                        if(request != null) { if(request.Sequence is {} sequence && VirtualRequested && (activeProfile!=profile || BindDigitalOutput.NativeSupported(profile))) bindEngine.Start(sequence,nowMs); else bindEngine.Cancel(); }
-                        var overlay = bindEngine.Advance(nowMs);
-                        if (activeProfile == profile) { if (triggerChanged) TriggerTuning.WriteNative(profile, payload, processedTriggers.Left, processedTriggers.Right, leftChanged, rightChanged); mapping.WriteNative(profile, payload, buttons, processedTriggers); BindDigitalOutput.WriteNative(profile,payload,overlay); virtualPad.Submit(payload); }
+                        if(request != null)
+                        {
+                            activationRuntime.Configure(null,bindEngine);
+                            if(VirtualRequested && (activeProfile!=profile || BindDigitalOutput.NativeSupported(profile)))
+                            {
+                                if(request.Activation is {} activation) activationRuntime.Configure(activation,bindEngine);
+                                else if(request.Sequence is {} sequence) bindEngine.Start(sequence,nowMs);
+                            }
+                        }
+                        var overlay = activationRuntime.Advance(buttons,nowMs,bindEngine);
+                        var analog = bindEngine.Analog;
+                        var axes = analog.Apply(new ControllerState(left.x,left.y,right.x,right.y));
+                        if(analog.LX.HasValue || analog.LY.HasValue || analog.RX.HasValue || analog.RY.HasValue) adapter.WritePayload(report,payload,axes);
+                        if (activeProfile == profile) { if (triggerChanged) TriggerTuning.WriteNative(profile, payload, processedTriggers.Left, processedTriggers.Right, leftChanged, rightChanged); mapping.WriteNative(profile, payload, buttons, processedTriggers); BindDigitalOutput.WriteNative(profile,payload,overlay); if(analog.LT.HasValue || analog.RT.HasValue) TriggerTuning.WriteNative(profile,payload,analog.LT??0,analog.RT??0,analog.LT.HasValue,analog.RT.HasValue); virtualPad.Submit(payload); }
                         else {
                             var target = UniversalOutputEncoder.Length(activeProfile) switch {
                                 18 => convertedXbox, 48 => convertedDS3, 17 => convertedModernXbox,
                                 9 => convertedStadia, 7 => convertedF310, _ => converted
                             };
-                            var state = UniversalOutputEncoder.Decode(adapter, report, payload, new ControllerState(left.x,left.y,right.x,right.y));
+                            var state = UniversalOutputEncoder.Decode(adapter, report, payload, axes);
                             if (triggerChanged) state = state with { LT=processedTriggers.Left, RT=processedTriggers.Right, Keys=rightChanged ? TriggerTuning.UpdateClick(leftChanged ? TriggerTuning.UpdateClick(state.Keys,4,processedTriggers.Left) : state.Keys,8,processedTriggers.Right) : TriggerTuning.UpdateClick(state.Keys,4,processedTriggers.Left) };
                             state = mapping.Apply(state, buttons, processedTriggers);
-                            state = BindDigitalOutput.Apply(state,overlay);
+                            state = analog.ApplyTriggers(BindDigitalOutput.Apply(state,overlay));
                             UniversalOutputEncoder.Encode(state,activeProfile,target);
                             virtualPad.Submit(target);
                         }

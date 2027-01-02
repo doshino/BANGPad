@@ -2,7 +2,14 @@ using System;
 namespace StickLab;
 
 // Immutable sequence definition. Times are relative to the start, in milliseconds.
-public readonly record struct BindStep(int AtMs, PadButton Press, PadButton Release);
+public readonly record struct BindStep(int AtMs, PadButton Press, PadButton Release, BindAnalog? Analog = null);
+public readonly record struct BindAnalog(double? LX=null,double? LY=null,double? RX=null,double? RY=null,byte? LT=null,byte? RT=null)
+{
+ public bool Valid => ValidAxis(LX)&&ValidAxis(LY)&&ValidAxis(RX)&&ValidAxis(RY);
+ static bool ValidAxis(double? v)=>v is null || (double.IsFinite(v.Value)&&Math.Abs(v.Value)<=1);
+ public ControllerState Apply(ControllerState s)=>new(LX??s.X,LY??s.Y,RX??s.RX,RY??s.RY);
+ public UniversalControllerState ApplyTriggers(UniversalControllerState s)=>s with {LT=LT??s.LT,RT=RT??s.RT,Keys=RT.HasValue?TriggerTuning.UpdateClick(LT.HasValue?TriggerTuning.UpdateClick(s.Keys,4,LT.Value):s.Keys,8,RT.Value):LT.HasValue?TriggerTuning.UpdateClick(s.Keys,4,LT.Value):s.Keys};
+}
 public sealed class BindSequence
 {
     readonly BindStep[] steps;
@@ -20,7 +27,7 @@ public sealed class BindSequence
         {
             if(step.AtMs < previous || step.AtMs < 0 || step.AtMs >= durationMs ||
                 ((step.Press | step.Release) & ~ButtonRemapping.Eligible) != 0 ||
-                (step.Press & step.Release) != 0)
+                (step.Press & step.Release) != 0 || step.Analog is { Valid: false })
                 throw new ArgumentException("Invalid bind action");
             previous = step.AtMs;
         }
@@ -36,6 +43,7 @@ public sealed class BindEngine
     long started;
     int next;
     PadButton held;
+    public BindAnalog Analog {get; private set;}
     public bool Active => sequence != null;
     public void Start(BindSequence definition, long nowMs)
     {
@@ -53,10 +61,11 @@ public sealed class BindEngine
         {
             var action = current[next++];
             held = (held & ~action.Release) | action.Press;
+            if(action.Analog is {} analog) Analog=analog;
         }
         return held;
     }
-    public void Cancel() { sequence = null; next = 0; held = PadButton.None; }
+    public void Cancel() { sequence = null; next = 0; held = PadButton.None; Analog=default; }
 }
 
 // Digital overlay preserves physical input and analog trigger pressure.
@@ -82,5 +91,38 @@ public static class BindDigitalOutput
         {int i=profile.StartsWith("dualshock-4",StringComparison.Ordinal)?4:7;payload[i]=(byte)((payload[i]&240)|Face(b)|Hat(payload[i]&15,b));payload[i+1]|=(byte)Keys(b);}
         else if(profile=="xbox-360-wired")
         {int bits=System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(payload.AsSpan(14));int f=Face(b),k=Keys(b),h=(bits>>10)&15;h=Hat(h>=1&&h<=8?h-1:8,b);bits=(bits&~(15<<10))|((h<8?h+1:0)<<10)|((f&32)>>5)|((f&64)>>5)|((f&16)>>2)|((f&128)>>4)|((k&3)<<4)|((k&240)<<2);System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(payload.AsSpan(14),(ushort)bits);}
+    }
+}
+
+public enum BindActivationMode { OnPress, OnRelease, WhileHeld, Toggle, RepeatCount }
+public sealed record BindActivation(BindSequence Sequence, PadButton Button, BindActivationMode Mode, int Count=1);
+public sealed class BindActivationRuntime
+{
+    BindActivation? config;
+    bool initialized, previous, running;
+    int remaining;
+    public void Configure(BindActivation? value, BindEngine engine)
+    { config=value; initialized=previous=running=false; remaining=0; engine.Cancel(); }
+    public PadButton Advance(ButtonSample sample, long now, BindEngine engine)
+    {
+        var c=config;
+        if(c==null)return engine.Advance(now);
+        if(!sample.Available || (sample.Supported & c.Button)!=c.Button)
+        { Configure(c,engine); return 0; }
+        bool down=(sample.Pressed & c.Button)==c.Button;
+        if(!initialized){initialized=true;previous=down;return 0;}
+        bool press=down&&!previous, release=!down&&previous; previous=down;
+        if(c.Mode==BindActivationMode.WhileHeld && release || c.Mode==BindActivationMode.Toggle && press && running)
+        {running=false;remaining=0;engine.Cancel();return 0;}
+        if((c.Mode==BindActivationMode.OnRelease?release:press))
+        {running=true;remaining=c.Mode==BindActivationMode.RepeatCount?Math.Clamp(c.Count,1,50):1;engine.Start(c.Sequence,now);}
+        var output=engine.Advance(now);
+        if(running&&!engine.Active)
+        {
+            if(c.Mode==BindActivationMode.Toggle || c.Mode==BindActivationMode.WhileHeld && down || c.Mode==BindActivationMode.RepeatCount && --remaining>0)
+            {engine.Start(c.Sequence,now);return engine.Advance(now);}
+            running=false;
+        }
+        return output;
     }
 }

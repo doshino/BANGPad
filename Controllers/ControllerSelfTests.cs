@@ -564,6 +564,10 @@ public static class ControllerSelfTests
         Test("Bind overlay preserves physical buttons and pressure",()=>{var s=new UniversalControllerState(default,40,4,1,123,0);var r=BindDigitalOutput.Apply(s,PadButton.LeftBumper);Check(r.HatFace==40 && r.Keys==5 && r.LT==123 && r.Special==1);});
         Test("Bind overlay cancels opposite directions",()=>{var s=new UniversalControllerState(default,2,0,0,0,0);Check(BindDigitalOutput.Apply(s,PadButton.DPadLeft).HatFace==8);});
         Test("Bind overlay native Sony preserves pressure",()=>{var p=new byte[63];p[4]=40;p[5]=4;p[7]=123;BindDigitalOutput.WriteNative("dualshock-4-v2",p,PadButton.LeftBumper);Check(p[4]==40&&p[5]==5&&p[7]==123);});
+        Test("Bind analog axis override",()=>{var a=new BindAnalog(LX:1);Check(a.Apply(new ControllerState(0,.2,.3,.4))==new ControllerState(1,.2,.3,.4));});
+        Test("Bind analog pressure override",()=>{var s=new UniversalControllerState(default,8,8,0,0,99);var r=new BindAnalog(LT:191).ApplyTriggers(s);Check(r.LT==191&&r.RT==99&&r.Keys==12);});
+        Test("Bind analog cancellation",()=>{var e=new BindEngine();e.Start(new BindSequence(100,new BindStep(0,0,0,new BindAnalog(LX:1))),0);e.Advance(0);Check(e.Analog.LX==1);e.Cancel();Check(e.Analog==default);});
+        Test("Bind analog invalid axis",()=>{bool rejected=false;try{new BindSequence(100,new BindStep(0,0,0,new BindAnalog(LX:double.NaN)));}catch(ArgumentException){rejected=true;}Check(rejected);});
         Test("Bind overlay idle unchanged",()=>{var s=new UniversalControllerState(default,40,4,1,123,0);Check(BindDigitalOutput.Apply(s,0)==s);});
         Test("Bind engine starts idle",()=>{var e=new BindEngine();Check(!e.Active && e.Advance(0)==PadButton.None);});
         Test("Bind timed press and release",()=>{var e=new BindEngine();e.Start(new BindSequence(100,new BindStep(10,PadButton.FaceSouth,0),new BindStep(50,0,PadButton.FaceSouth)),1000);Check(e.Advance(1009)==0 && e.Advance(1010)==PadButton.FaceSouth && e.Advance(1049)==PadButton.FaceSouth && e.Advance(1050)==0);});
@@ -573,6 +577,8 @@ public static class ControllerSelfTests
         Test("Bind runtime independence",()=>{var a=new BindEngine();var b=new BindEngine();a.Start(new BindSequence(100,new BindStep(0,PadButton.FaceSouth,0)),0);Check(a.Advance(0)==PadButton.FaceSouth && b.Advance(0)==0);});
         Test("Bind invalid sequence rejected",()=>{bool rejected=false;try{new BindSequence(100,new BindStep(100,PadButton.FaceSouth,0));}catch(ArgumentException){rejected=true;}Check(rejected);});
         Test("Bind definition immutable",()=>{var steps=new[]{new BindStep(0,PadButton.FaceSouth,0)};var s=new BindSequence(100,steps);steps[0]=new BindStep(0,PadButton.FaceWest,0);Check(s[0].Press==PadButton.FaceSouth);});
+        Test("Activation on press",()=>{var e=new BindEngine();var r=new BindActivationRuntime();var b=PadButton.RightStick;r.Configure(new BindActivation(new BindSequence(100,new BindStep(0,PadButton.FaceSouth,0)),b,BindActivationMode.OnPress),e);Check(r.Advance(new ButtonSample(true,0,b),0,e)==0 && r.Advance(new ButtonSample(true,b,b),1,e)==PadButton.FaceSouth);});
+        Test("Activation while held cancels",()=>{var e=new BindEngine();var r=new BindActivationRuntime();var b=PadButton.RightStick;r.Configure(new BindActivation(new BindSequence(100,new BindStep(0,PadButton.FaceSouth,0)),b,BindActivationMode.WhileHeld),e);r.Advance(new ButtonSample(true,0,b),0,e);r.Advance(new ButtonSample(true,b,b),1,e);Check(r.Advance(new ButtonSample(true,0,b),2,e)==0&&!e.Active);});
         lines.Add($"Result: {lines.Count-failed}/{lines.Count} passed");
         lines.Add("Synthetic reports only; no physical HID, HidHide or virtual driver validation.");
         File.WriteAllLines("self-test.log",lines);
