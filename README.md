@@ -7,20 +7,27 @@
 <p align="center"><strong>Precision without compromise.</strong></p>
 <p align="center">Advanced controller customization and low-latency virtual controller software for Windows.</p>
 
-<p align="center"><a href="#download--040-beta">Download</a> · <a href="#features">Features</a> · <a href="#screenshots">Gallery</a> · <a href="#supported-controllers">Compatibility</a> · <a href="#building-from-source">Build</a> · <a href="https://discord.gg/My2Dyr3SbV">Discord</a></p>
+<p align="center">
+  <a href="#features"><img src="https://img.shields.io/badge/Features-C62828?style=flat-square" alt="Features"></a>
+  <a href="#screenshots"><img src="https://img.shields.io/badge/Gallery-333333?style=flat-square" alt="Gallery"></a>
+  <a href="#supported-controllers"><img src="https://img.shields.io/badge/Compatibility-333333?style=flat-square" alt="Compatibility"></a>
+  <a href="#building-from-source"><img src="https://img.shields.io/badge/Build_from_source-333333?style=flat-square" alt="Build from source"></a>
+</p>
 
 <p align="center">
-  <a href="https://github.com/Doshino/BANGPad/releases"><img src="https://img.shields.io/badge/version-0.4.0%20Beta-C62828" alt="Version"></a>
-  <img src="https://img.shields.io/github/downloads/Doshino/BANGPad/total" alt="Downloads">
-  <img src="https://img.shields.io/badge/platform-Windows%20x64-blue" alt="Windows x64">
-  <img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10">
-  <a href="https://discord.gg/My2Dyr3SbV"><img src="https://img.shields.io/badge/Discord-Community-5865F2?logo=discord&amp;logoColor=white" alt="Discord community"></a>
+  <a href="https://github.com/Doshino/BANGPad/releases"><img src="https://img.shields.io/badge/version-0.4.0%20Beta-C62828?style=flat-square" alt="Version"></a>
+  <img src="https://img.shields.io/github/downloads/Doshino/BANGPad/total?color=333333&amp;style=flat-square" alt="Downloads">
+  <img src="https://img.shields.io/badge/platform-Windows%20x64-333333?style=flat-square" alt="Windows x64">
+  <img src="https://img.shields.io/badge/.NET-10-333333?style=flat-square" alt=".NET 10">
+  <a href="https://discord.gg/My2Dyr3SbV"><img src="https://img.shields.io/badge/Discord-Community-5865F2?logo=discord&amp;logoColor=white&amp;style=flat-square" alt="Discord community"></a>
 </p>
 
 ## Download — 0.4.0 Beta
 
-[![Installer](https://img.shields.io/badge/Download-Installer-C62828?style=for-the-badge)](https://github.com/Doshino/BANGPad/releases/download/v0.4.0-beta/BANGPad-Setup-0.4.0-Beta.exe)
-[![Portable](https://img.shields.io/badge/Download-Portable-333333?style=for-the-badge)](https://github.com/Doshino/BANGPad/releases/download/v0.4.0-beta/BANGPad-Portable-0.4.0-Beta.zip)
+<p align="center">
+  <a href="https://github.com/Doshino/BANGPad/releases/download/v0.4.0-beta/BANGPad-Setup-0.4.0-Beta.exe"><img src="https://img.shields.io/badge/Download_Installer-C62828?style=for-the-badge" alt="Download Installer"></a>
+  <a href="https://github.com/Doshino/BANGPad/releases/download/v0.4.0-beta/BANGPad-Portable-0.4.0-Beta.zip"><img src="https://img.shields.io/badge/Download_Portable-333333?style=for-the-badge" alt="Download Portable"></a>
+</p>
 
 | Installer | Portable |
 |---|---|
@@ -32,7 +39,9 @@ Both editions include the .NET 10 runtime. Windows x64 and administrator permiss
 
 Keep `portable.flag` beside the portable executable and preserve `Data` when moving or updating it. Do not run both editions simultaneously. The installer is unsigned and Windows may display a warning.
 
-[Release notes and SHA-256 checksums](https://github.com/Doshino/BANGPad/releases/tag/v0.4.0-beta). Automatic update checking is planned for a future release.
+<p align="center"><a href="https://github.com/Doshino/BANGPad/releases/tag/v0.4.0-beta"><img src="https://img.shields.io/badge/Release_notes_%26_SHA--256-333333?style=flat-square&amp;logo=github&amp;logoColor=white" alt="Release notes & SHA-256"></a></p>
+
+Automatic update checking is planned for a future release.
 
 <p align="center"><img src="docs/images/dashboard.png" width="100%" alt="BANGPad 0.4.0 Beta — Crimson dashboard"></p>
 
@@ -73,7 +82,7 @@ report handling from calibration and deadzone processing.
 - Dynamic logo recoloring that retains the original texture and transparency.
 - Redesigned analytics, settings and numeric controls.
 
-See [CHANGELOG.md](CHANGELOG.md) for details.
+<a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Full_changelog-333333?style=flat-square" alt="Full changelog"></a>
 
 ## Features
 
@@ -197,86 +206,145 @@ See [CHANGELOG.md](CHANGELOG.md) for details.
 
 ## Screenshots
 
-Actual BANGPad 0.4.0 Beta interface captures. Select an image to view it at full size.
+<p align="center"><strong>Precision in every detail.</strong></p>
+<p align="center">Explore the BANGPad 0.4.0 Beta interface — from analog tuning to controller management and personalization.</p>
+<p align="center"><sub>Expand a category below and select any screenshot to view it at full resolution.</sub></p>
 
 <details>
-<summary><strong>Interface & controllers</strong></summary>
+<summary><strong>01 — Dashboard, Controllers & Profiles</strong></summary>
 
-<p align="center">
-  <a href="docs/images/dashboard-light.png"><img src="docs/images/dashboard-light.png" width="48%" alt="Light mode"></a>
-  <a href="docs/images/controllers.png"><img src="docs/images/controllers.png" width="48%" alt="Controller management"></a>
-</p>
+<p align="center"><em>Explore the main interface, connected devices and virtual output.</em></p>
 
-Light mode · Controller management
-
-<p align="center">
-  <a href="docs/images/profiles.png"><img src="docs/images/profiles.png" width="48%" alt="Profiles & Presets"></a>
-  <a href="docs/images/virtual-output.png"><img src="docs/images/virtual-output.png" width="48%" alt="Virtual DualSense output"></a>
-</p>
-
-Profiles & Presets · Virtual DualSense output
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/images/dashboard-light.png"><img src="docs/images/dashboard-light.png" width="100%" alt="Light Dashboard"></a><br>
+      <strong>Light Dashboard</strong><br>
+      <sub>A clean alternative to the signature Crimson Dark interface.</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/images/controllers.png"><img src="docs/images/controllers.png" width="100%" alt="Controller Management"></a><br>
+      <strong>Controller Management</strong><br>
+      <sub>Connected devices and independent controller sessions.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/images/profiles.png"><img src="docs/images/profiles.png" width="100%" alt="Profiles & Presets"></a><br>
+      <strong>Profiles & Presets</strong><br>
+      <sub>Organize and switch between saved configurations.</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/images/virtual-output.png"><img src="docs/images/virtual-output.png" width="100%" alt="Virtual Output"></a><br>
+      <strong>Virtual Output</strong><br>
+      <sub>DualSense virtual controller recognized by Windows.</sub>
+    </td>
+  </tr>
+</table>
 
 </details>
 
 <details>
-<summary><strong>Precision tools</strong></summary>
+<summary><strong>02 — Precision Tuning & Calibration</strong></summary>
 
-<p align="center">
-  <a href="docs/images/precision-tuning.png"><img src="docs/images/precision-tuning.png" width="48%" alt="Precision Tuning"></a>
-  <a href="docs/images/custom-shape.png"><img src="docs/images/custom-shape.png" width="48%" alt="Shape Studio"></a>
-</p>
+<p align="center"><em>Fine-tune analog input, geometry and response.</em></p>
 
-Precision Tuning · Shape Studio
-
-<p align="center">
-  <a href="docs/images/response-curve.png"><img src="docs/images/response-curve.png" width="48%" alt="Response Curve"></a>
-  <a href="docs/images/calibration.png"><img src="docs/images/calibration.png" width="48%" alt="Analog Stick Calibration"></a>
-</p>
-
-Response Curve · Analog Stick Calibration
-
-</details>
-
-<details>
-<summary><strong>Mapping & analytics</strong></summary>
-
-<p align="center">
-  <a href="docs/images/button-mapping.png"><img src="docs/images/button-mapping.png" width="48%" alt="Button Mapping"></a>
-  <a href="docs/images/bind-studio.png"><img src="docs/images/bind-studio.png" width="48%" alt="Bind Studio"></a>
-</p>
-
-Button Mapping · Bind Studio
-
-<p align="center">
-  <a href="docs/images/performance.png"><img src="docs/images/performance.png" width="48%" alt="Performance Analytics"></a>
-</p>
-
-Performance Analytics
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/images/precision-tuning.png"><img src="docs/images/precision-tuning.png" width="100%" alt="Precision Tuning"></a><br>
+      <strong>Precision Tuning</strong><br>
+      <sub>Independent directional stick adjustments.</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/images/custom-shape.png"><img src="docs/images/custom-shape.png" width="100%" alt="Shape Studio"></a><br>
+      <strong>Shape Studio</strong><br>
+      <sub>Custom outer boundaries with editable directional radii.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/images/response-curve.png"><img src="docs/images/response-curve.png" width="100%" alt="Response Curve"></a><br>
+      <strong>Response Curve</strong><br>
+      <sub>Adjust the relationship between input and output magnitude.</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/images/calibration.png"><img src="docs/images/calibration.png" width="100%" alt="Stick Calibration"></a><br>
+      <strong>Stick Calibration</strong><br>
+      <sub>Center and radial calibration for both analog sticks.</sub>
+    </td>
+  </tr>
+</table>
 
 </details>
 
 <details>
-<summary><strong>Personalization & setup</strong></summary>
+<summary><strong>03 — Button Mapping, Bind Studio & Analytics</strong></summary>
 
-<p align="center">
-  <a href="docs/images/settings.png"><img src="docs/images/settings.png" width="48%" alt="General settings"></a>
-  <a href="docs/images/appearance.png"><img src="docs/images/appearance.png" width="48%" alt="Appearance"></a>
-</p>
+<p align="center"><em>Customize supported inputs and inspect live performance.</em></p>
 
-General settings · Appearance
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/images/button-mapping.png"><img src="docs/images/button-mapping.png" width="100%" alt="Button Mapping"></a><br>
+      <strong>Button Mapping</strong><br>
+      <sub>Visual button remapping and input feedback.</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/images/bind-studio.png"><img src="docs/images/bind-studio.png" width="100%" alt="Bind Studio"></a><br>
+      <strong>Bind Studio</strong><br>
+      <sub>Configurable sequences and offline-training presets.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%" colspan="2">
+      <a href="docs/images/performance.png"><img src="docs/images/performance.png" width="65%" alt="Performance Analytics"></a><br>
+      <strong>Performance Analytics</strong><br>
+      <sub>Live report rate, processing time and jitter history.</sub>
+    </td>
+  </tr>
+</table>
 
-<p align="center">
-  <a href="docs/images/custom-color.png"><img src="docs/images/custom-color.png" width="48%" alt="Custom accent"></a>
-  <a href="docs/images/about.png"><img src="docs/images/about.png" width="48%" alt="About"></a>
-</p>
+</details>
 
-Custom accent · About
+<details>
+<summary><strong>04 — Appearance, Settings & First Launch</strong></summary>
 
-<p align="center">
-  <a href="docs/images/first-launch.png"><img src="docs/images/first-launch.png" width="48%" alt="First Launch Setup — Welcome"></a>
-</p>
+<p align="center"><em>Personalize the experience and configure the application.</em></p>
 
-First Launch Setup — Welcome
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/images/settings.png"><img src="docs/images/settings.png" width="100%" alt="General Settings"></a><br>
+      <strong>General Settings</strong><br>
+      <sub>Application behavior and startup preferences.</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/images/appearance.png"><img src="docs/images/appearance.png" width="100%" alt="Appearance"></a><br>
+      <strong>Appearance</strong><br>
+      <sub>Built-in themes and interface personalization.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/images/custom-color.png"><img src="docs/images/custom-color.png" width="100%" alt="Custom Accent"></a><br>
+      <strong>Custom Accent</strong><br>
+      <sub>Fine-grained color selection using RGB values.</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/images/about.png"><img src="docs/images/about.png" width="100%" alt="About BANGPad"></a><br>
+      <strong>About BANGPad</strong><br>
+      <sub>Version, branding and community information.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%" colspan="2">
+      <a href="docs/images/first-launch.png"><img src="docs/images/first-launch.png" width="65%" alt="First Launch Setup"></a><br>
+      <strong>First Launch Setup</strong><br>
+      <sub>Welcome screen for the guided setup experience.</sub>
+    </td>
+  </tr>
+</table>
 
 </details>
 
@@ -738,7 +806,9 @@ respective licenses and distribution terms.
 
 ## Author
 
-Developed by [Doshino](https://github.com/doshino).
+Developed by Doshino.
+
+<a href="https://github.com/doshino"><img src="https://img.shields.io/badge/Doshino_on_GitHub-333333?style=flat-square&amp;logo=github&amp;logoColor=white" alt="Doshino on GitHub"></a>
 
 ---
 
@@ -746,7 +816,11 @@ Developed by [Doshino](https://github.com/doshino).
 
 ## Community
 
-Join the [BANGPad Discord server](https://discord.gg/My2Dyr3SbV) to share feedback, report controller compatibility issues, and discuss presets. When reporting an issue, include the BANGPad version, controller model, connection type, and reproduction steps.
+Join the BANGPad Discord server to share feedback, report controller compatibility issues, and discuss presets.
+
+<a href="https://discord.gg/My2Dyr3SbV"><img src="https://img.shields.io/badge/Join_the_community-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white" alt="Join the community"></a>
+
+ When reporting an issue, include the BANGPad version, controller model, connection type, and reproduction steps.
 
 ## Building release packages
 
