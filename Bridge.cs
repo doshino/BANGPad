@@ -136,11 +136,16 @@ public sealed class Bridge
     sealed class VirtualDevice : IDisposable
     {
         readonly HMContext context;
-        readonly IDisposable controller;
+        readonly HMController controller;
+        readonly object outputGate=new();
+        readonly VibrationSession? motor;
+        bool disposed;
+        readonly string outputProfile;
         readonly Action<byte[]> submit;
 
-        public VirtualDevice(string profile)
+        public VirtualDevice(string profile,VibrationSession? motor)
         {
+            this.motor=motor;outputProfile=profile;
             context = new HMContext();
 
             try
@@ -157,6 +162,7 @@ public sealed class Bridge
                     context.CreateController(selected);
 
                 controller = pad;
+                if(motor!=null){pad.OutputReceived+=OnOutput;pad.OutputDecoded+=OnDecoded;}
 
                 submit = payload =>
                 {
@@ -170,6 +176,12 @@ public sealed class Bridge
             }
         }
 
+        void OnOutput(HMController sender,HMOutputPacket packet){
+            lock(outputGate){if(!disposed&&packet.Source==HMOutputSource.XInput&&VirtualRumble.XInput(packet.Data.Span,out var l,out var r))motor?.Game(l,r);}
+        }
+        void OnDecoded(object? sender,HMOutputDecodedEventArgs e){
+            lock(outputGate){if(!disposed&&VirtualRumble.Decode(outputProfile,e.ReportId,e.Fields,e.CrcChecked,e.CrcValid,out var l,out var r))motor?.Game(l,r);}
+        }
         public void Submit(byte[] payload)
         {
             submit(payload);
@@ -179,6 +191,7 @@ public sealed class Bridge
         {
             try
             {
+                lock(outputGate){disposed=true;controller.OutputReceived-=OnOutput;controller.OutputDecoded-=OnDecoded;motor?.Game(0,0);}
                 controller.Dispose();
             }
             finally
@@ -321,7 +334,7 @@ public sealed class Bridge
                             "Creating virtual controller...";
 
                         virtualPad =
-                            new VirtualDevice(desired);
+                            new VirtualDevice(desired,vibration);
                         activeProfile = desired;
 
                         VirtualConnected = true;
@@ -512,11 +525,11 @@ public sealed class Bridge
         {
             PhysicalConnected=false;
             var motor=vibration; vibration=null;
-            if(motor!=null) await motor.DisposeAsync();
             VirtualRequested = false;
             Volatile.Write(ref armedBind,null);
 
             StopVirtual();
+            if(motor!=null) await motor.DisposeAsync();
 
             SwitchingOutput = false;
             PhysicalConnected = false;

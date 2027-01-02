@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading.Channels;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Runtime.InteropServices;
@@ -18,11 +19,12 @@ public static class VibrationOutput
         void Add(byte b) { crc ^= b; for(int i=0;i<8;i++) crc=(crc>>1)^((crc&1)!=0?0xedb88320u:0u); }
         Add(0xa2); foreach(byte b in data) Add(b); return ~crc;
     }
-    public static byte[] Report(bool bluetooth,int left,int right)
+    public static byte[] Report(bool bluetooth,int left,int right) => ReportBytes(bluetooth,Intensity(left),Intensity(right));
+    public static byte[] ReportBytes(bool bluetooth,byte left,byte right)
     {
         var r=new byte[bluetooth?78:32];
-        if(bluetooth){r[0]=0x11;r[1]=0xc0;r[3]=0x01;r[6]=Intensity(right);r[7]=Intensity(left);BinaryPrimitives.WriteUInt32LittleEndian(r.AsSpan(74),Crc(r.AsSpan(0,74)));}
-        else {r[0]=0x05;r[1]=0x01;r[4]=Intensity(right);r[5]=Intensity(left);}
+        if(bluetooth){r[0]=0x11;r[1]=0xc0;r[3]=0x01;r[6]=right;r[7]=left;BinaryPrimitives.WriteUInt32LittleEndian(r.AsSpan(74),Crc(r.AsSpan(0,74)));}
+        else {r[0]=0x05;r[1]=0x01;r[4]=right;r[5]=left;}
         return r;
     }
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
@@ -40,7 +42,23 @@ public sealed class VibrationSession : IAsyncDisposable
 {
     readonly string path; readonly bool bluetooth; readonly SemaphoreSlim gate=new(1,1);
     readonly object sync=new(); CancellationTokenSource? current; bool closed;
-    public VibrationSession(string path,bool bluetooth){this.path=path;this.bluetooth=bluetooth;}
+    readonly Channel<byte> updates=Channel.CreateBounded<byte>(new BoundedChannelOptions(1){FullMode=BoundedChannelFullMode.DropOldest,SingleReader=true});
+    readonly Task gameWorker; byte gameLeft,gameRight;
+    public VibrationSession(string path,bool bluetooth){this.path=path;this.bluetooth=bluetooth;gameWorker=Task.Run(GameLoop);}
+    public void Game(byte left,byte right){lock(sync){if(closed)return;gameLeft=left;gameRight=right;updates.Writer.TryWrite(0);}}
+    async Task GameLoop(){
+        while(await updates.Reader.WaitToReadAsync()){
+            while(updates.Reader.TryRead(out _)){}
+            await gate.WaitAsync();
+            try{
+                byte l,r; lock(sync){l=gameLeft;r=gameRight;}
+                using var stream=VibrationOutput.Open(path);
+                using var timeout=new CancellationTokenSource(1000);
+                await stream.WriteAsync(VibrationOutput.ReportBytes(bluetooth,l,r),timeout.Token);
+            }catch(Exception ex){System.Diagnostics.Debug.WriteLine("Rumble output: "+ex.Message);}
+            finally{gate.Release();}
+        }
+    }
     public void Stop(){lock(sync)current?.Cancel();}
     public Task Test(int left,int right,int milliseconds)
     {
@@ -57,5 +75,5 @@ public sealed class VibrationSession : IAsyncDisposable
         }catch(OperationCanceledException) when(c.IsCancellationRequested){}
         finally{if(entered)gate.Release();lock(sync){if(ReferenceEquals(current,c))current=null;c.Dispose();}}
     }
-    public async ValueTask DisposeAsync(){lock(sync){closed=true;current?.Cancel();}await gate.WaitAsync();gate.Release();}
+    public async ValueTask DisposeAsync(){lock(sync){closed=true;current?.Cancel();gameLeft=gameRight=0;updates.Writer.TryWrite(0);updates.Writer.TryComplete();}await gameWorker;await gate.WaitAsync();gate.Release();}
 }

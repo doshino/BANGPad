@@ -587,6 +587,12 @@ public static class ControllerSelfTests
         Test("Saved bind duplicate activation rejected",()=>{var b=new SavedBind(Guid.NewGuid(),"Test",true,PadButton.RightStick,BindActivationMode.OnPress,1,100,new[]{new BindStep(0,PadButton.FaceSouth,0)});bool rejected=false;try{SavedBind.ValidateLibrary(new[]{b,b with {Id=Guid.NewGuid()}});}catch(IOException){rejected=true;}Check(rejected);SavedBind.ValidateLibrary(new[]{b,b with {Id=Guid.NewGuid(),Enabled=false}});});
         Test("Saved bind JSON round trip",()=>{var b=new SavedBind(Guid.NewGuid(),"Test",true,PadButton.RightStick,BindActivationMode.OnPress,1,100,new[]{new BindStep(0,PadButton.FaceSouth,0,new BindAnalog(LX:.5))});var copy=System.Text.Json.JsonSerializer.Deserialize<SavedBind[]>(System.Text.Json.JsonSerializer.Serialize(new[]{b}));SavedBind.ValidateLibrary(copy);Check(copy!=null&&copy[0].Id==b.Id&&copy[0].CreateSequence()[0]==b.Steps![0]);});
         Test("Saved bind legacy empty library",()=>{Check(SavedBind.CopyLibrary(null).Length==0);});
+        Test("Rumble XInput motors",()=>Check(VirtualRumble.XInput(new byte[]{0,0,128,255,2},out var l,out var r)&&l==128&&r==255));
+        Test("Rumble XInput LED ignored",()=>Check(!VirtualRumble.XInput(new byte[]{0,1,0,0,1},out _,out _)));
+        Test("Rumble XInput short ignored",()=>Check(!VirtualRumble.XInput(new byte[]{0,0},out _,out _)));
+        Test("Rumble Sony motors",()=>Check(VirtualRumble.Decode("dualshock-4-v2",5,new System.Collections.Generic.Dictionary<string,object>{{"validFlag0",1},{"leftMotor",200},{"rightMotor",30}},false,false,out var l,out var r)&&l==200&&r==30));
+        Test("Rumble Sony bad CRC",()=>Check(!VirtualRumble.Decode("dualshock-4-v2",5,new System.Collections.Generic.Dictionary<string,object>{{"validFlag0",1},{"leftMotor",200},{"rightMotor",30}},true,false,out _,out _)));
+        Test("Rumble exact motor bytes",()=>{var r=VibrationOutput.ReportBytes(false,1,254);Check(r[4]==254&&r[5]==1);});
         Test("Vibration USB motor layout",()=>{var r=VibrationOutput.Report(false,100,50);Check(r.Length==32&&r[0]==5&&r[1]==1&&r[4]==128&&r[5]==255);});
         Test("Vibration Bluetooth motor layout",()=>{var r=VibrationOutput.Report(true,25,100);Check(r.Length==78&&r[0]==17&&r[1]==192&&r[3]==1&&r[6]==255&&r[7]==64);});
         Test("Vibration Bluetooth CRC",()=>{var r=VibrationOutput.Report(true,100,100);Check(BinaryPrimitives.ReadUInt32LittleEndian(r.AsSpan(74))==VibrationOutput.Crc(r.AsSpan(0,74)));});
