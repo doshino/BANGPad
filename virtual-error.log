@@ -1,4 +1,8 @@
-System.IO.IOException: System.ArgumentException: Profile 'switch-pro-usb' builds its reports from a 48-byte state block, and a raw submit is that block: 63 bytes is not. (Parameter 'block')
-   at HIDMaestro.HMController.SubmitRawStateBlock(ReadOnlySpan`1 block)
-   at StickLab.Bridge.VirtualDevice.<>c__DisplayClass3_0.<.ctor>b__0(Byte[] payload) in C:\Users\craft\Downloads\StickLab-Alpha-0.0.2\Bridge.cs:line 118
-   at StickLab.Bridge.ReadLoop(String path, String profile, CancellationToken ct) in C:\Users\craft\Downloads\StickLab-Alpha-0.0.2\Bridge.cs:line 337
+System.IO.IOException: HidHide:  Error code 0x0005 at src\FilterDriverProxy.cpp(33) `anonymous-namespace'::Device: Acesso negado.
+
+ (exit 31)
+   at StickLab.HidHideManager.Run(String[] args) in C:\Users\craft\Downloads\StickLab-Alpha-0.0.2\HidHideManager.cs:line 35
+   at StickLab.HidHideManager.Authorize() in C:\Users\craft\Downloads\StickLab-Alpha-0.0.2\HidHideManager.cs:line 41
+   at StickLab.HidHideManager.HideCore(String path) in C:\Users\craft\Downloads\StickLab-Alpha-0.0.2\HidHideManager.cs:line 80
+   at StickLab.HidHideManager.Hide(String path) in C:\Users\craft\Downloads\StickLab-Alpha-0.0.2\HidHideManager.cs:line 74
+   at StickLab.VirtualOutput.Refresh(Object sender, EventArgs e) in C:\Users\craft\Downloads\StickLab-Alpha-0.0.2\VirtualOutput.cs:line 68

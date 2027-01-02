@@ -18,6 +18,9 @@ public static class ControllerSelfTests
         }
         static void Check(bool ok) { if (!ok) throw new InvalidOperationException("Unexpected result"); }
         static void Near(double actual, double expected) => Check(Math.Abs(actual - expected) < 0.000001);
+        Test("Profile mapping JSON roundtrip",()=>{var m=ButtonRemapping.Identity.Swap(PadButton.LeftTrigger,PadButton.RightTrigger).With(PadButton.FaceSouth,PadButton.None).WithThreshold(73);var p=new GameProfile(Guid.NewGuid(),"Test",new Tuning(),new Tuning(),Mapping:m);var copy=System.Text.Json.JsonSerializer.Deserialize<GameProfile>(System.Text.Json.JsonSerializer.Serialize(p));Check(copy!=null&&copy.Pair==p.Pair);});
+        Test("Legacy profile mapping defaults",()=>{var p=new GameProfile(Guid.NewGuid(),"Legacy",new Tuning(),new Tuning());var copy=System.Text.Json.JsonSerializer.Deserialize<GameProfile>(System.Text.Json.JsonSerializer.Serialize(p));Check(copy!=null&&copy.Pair.Mapping==null);});
+        Test("Mapping history snapshots",()=>{var b=new Bridge();var original=b.Tunings;b.Remapping=b.Remapping.With(PadButton.FaceSouth,PadButton.FaceWest);var edited=b.Tunings;Check(original!=edited);b.SetTunings(original);Check(b.Remapping.IsIdentity);b.SetTunings(edited);Check(b.Remapping.Destination(PadButton.FaceSouth)==PadButton.FaceWest);});
         void Sony(IControllerAdapter a, byte id, int length, int offset)
         {
             Test(a.Model + " " + a.Connection + " report " + id.ToString("X2"), () => {

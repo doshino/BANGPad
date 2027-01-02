@@ -9,7 +9,7 @@ namespace StickLab;
 
 public sealed class Bridge
 {
-    public volatile ButtonRemapping Remapping = ButtonRemapping.Identity;
+    public ButtonRemapping Remapping { get => pair.Mapping ?? ButtonRemapping.Identity; set => pair = pair with { Mapping = value.IsIdentity && value.Threshold==50 ? null : value }; }
     volatile StickPair pair = new(new Tuning(), new Tuning());
     public StickPair Tunings => pair;
     public void SetTunings(StickPair value) => pair = value;
@@ -352,7 +352,7 @@ public sealed class Bridge
                         bool leftChanged = triggers.Available && processedTriggers.Left != triggers.Left;
                         bool rightChanged = triggers.Available && processedTriggers.Right != triggers.Right;
                         bool triggerChanged = leftChanged || rightChanged;
-                        var mapping = Remapping;
+                        var mapping = tuning.Mapping ?? ButtonRemapping.Identity;
                         if (activeProfile == profile) { if (triggerChanged) TriggerTuning.WriteNative(profile, payload, processedTriggers.Left, processedTriggers.Right, leftChanged, rightChanged); mapping.WriteNative(profile, payload, buttons, processedTriggers); virtualPad.Submit(payload); }
                         else {
                             var target = UniversalOutputEncoder.Length(activeProfile) switch {

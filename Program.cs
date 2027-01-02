@@ -76,7 +76,7 @@ public class MainWindow : Window
     static readonly Brush VirtualOnLightBackground = new SolidColorBrush(Color.FromRgb(187,247,208));
     static readonly Brush VirtualOnLightForeground = new SolidColorBrush(Color.FromRgb(22,101,52));
     static readonly Brush VirtualOnForeground = new SolidColorBrush(Color.FromRgb(86,212,155));
-    Button sessionButton = null!, outputButton = null!, outputTypeButton = null!;
+    Button outputButton = null!, outputTypeButton = null!;
     VirtualOutput? virtualOutput => sessions.Selected is { } selected && outputs.TryGetValue(selected,out var output) ? output : null;
     readonly ContentControl pageHost = new();
     readonly ContentControl tuningHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
@@ -139,7 +139,6 @@ public class MainWindow : Window
     StackPanel advancedTuning = null!;
     ScrollViewer stickScroll = null!, advancedScroll = null!;
     Border sidebar = null!;
-    Button powerButton = null!;
     Action? leavePage;
     Action? leaveCurve;
     bool stopping, starting, menuOpen;
@@ -238,7 +237,7 @@ public class MainWindow : Window
         var panel=new StackPanel{Margin=new Thickness(24)};
         var hero=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};hero.Children.Add(AppTheme.Logo(88));
         var title=Text("BANGPad",30,AccentColor,true);title.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(title);
-        var version=Text("0.4.0 Alpha 5.5 HF2",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
+        var version=Text("0.4.0 Alpha 5.6 HF4",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
         var info=new StackPanel();info.Children.Add(Text("Precision without compromise",19,TextColor,true));info.Children.Add(new TextBlock{Text="Controller customization, directional deadzones, calibration, response curves and virtual output.",Foreground=MutedColor,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,12)});info.Children.Add(Text("Developed by Doshino  •  HIDMaestro & HidHide",13,MutedColor));
         panel.Children.Add(new Border{Child=info,Background=RGB("#191919"),BorderBrush=RGB("#383838"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(18),Margin=new Thickness(0,18,0,12)});
         var links=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};links.Children.Add(AppTheme.ActionButton("↗  GitHub",()=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad"){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(ex.Message);}}));links.Children.Add(AppTheme.ActionButton("♧  Community / Discord",OpenCommunity));panel.Children.Add(links);ShowAux("About BANGPad",panel,620,490);
@@ -265,11 +264,10 @@ public class MainWindow : Window
         embeddedTriggers = new TriggerPage(() => bridge, TextColor, MutedColor, AccentColor, PanelColor, BorderColor, (i,t) => { bridge.SetTunings(TriggerSynchronization.Edit(bridge.Tunings,i,t,linkTriggers)); RefreshProfileStatus(); }, () => HistoryStep(false), () => HistoryStep(true), SelectedColor, ControlColor, () => linkTriggers, source => { bridge.SetTunings(TriggerSynchronization.Copy(bridge.Tunings,source)); RefreshProfileStatus(); }, source => { linkTriggers = !linkTriggers; if(linkTriggers) { bridge.SetTunings(TriggerSynchronization.Copy(bridge.Tunings,source)); RefreshProfileStatus(); } });
         SetTuningContent(embeddedTriggers, -1);
     }
-    void OpenButtonMapping() { var panel = new ButtonMappingPage(() => bridge, () => physicalModel, TextColor, MutedColor, AccentColor, PanelColor, BorderColor, ControlColor, () => sessions.Sessions.Where(s => s.Bridge.PhysicalConnected).Take(4).Select(s => (s.Path, ControllerRegistry.Resolve(s.Path).Model, s == sessions.Selected)).ToArray(), SelectSession, () => !starting && !stopping && !closingApp); ShowPage(panel, panel.Dispose); }
+    void OpenButtonMapping() { var panel = new ButtonMappingPage(() => bridge, () => physicalModel, TextColor, MutedColor, AccentColor, PanelColor, BorderColor, ControlColor, () => sessions.Sessions.Where(s => s.Bridge.PhysicalConnected).Take(4).Select(s => (s.Path, ControllerRegistry.Resolve(s.Path).Model, s == sessions.Selected)).ToArray(), SelectSession, () => !starting && !stopping && !closingApp, RefreshProfileStatus, HistoryStep); ShowPage(panel, panel.Dispose); }
     void ShowDashboard() { LeavePage(); pageHost.Content = dashboard; }
     void LeavePage() { CloseTuning(); var close = leavePage; leavePage = null; close?.Invoke(); pageHost.Content = null; if (stickTuning != null) SetTuningContent(stickScroll, 0); }
     void ShowPage(UIElement page, Action? cleanup = null) { LeavePage(); pageHost.Content = page; leavePage = cleanup; SetMenu(false); }
-    void TogglePower() { if(starting || stopping) return; if(sessions.Selected is { } selected) DisconnectSession(selected.Path); else Connect(); }
 
     void OpenCalibration() { if (!bridge.PhysicalConnected) { MessageBox.Show("Connect a controller first."); return; } var panel = new CalibrationWindow(bridge, SaveSelectedCalibration); ShowPage(panel, panel.Dispose); }
     void OpenCommunity() { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://discord.gg/My2Dyr3SbV") { UseShellExecute = true }); } catch (Exception ex) { MessageBox.Show(ex.Message); } }
@@ -454,7 +452,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.4.0 Alpha 5.5 HF2";
+        Title = "BANGPad - 0.4.0 Alpha 5.6 HF4";
         UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
@@ -509,7 +507,7 @@ public class MainWindow : Window
             configurations.Clear();
             // Always defer the final Close until the original Closing event has returned.
             // StopAllAsync can complete synchronously (for example, with no sessions).
-            Dispatcher.BeginInvoke(DispatcherPriority.Normal, new Action(() =>
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Normal, new Action(() =>
             {
                 shutdownComplete = true;
                 Close();
@@ -836,9 +834,9 @@ public class MainWindow : Window
 
         // HEADER
 
-        var header = new DockPanel
+        var header = new Grid
         {
-            Margin = new Thickness(0, 0, 0, 18)
+            Margin = new Thickness(0, 0, 0, 8)
         };
 
         DockPanel.SetDock(header, Dock.Top);
@@ -850,12 +848,13 @@ public class MainWindow : Window
             Orientation = Orientation.Horizontal
         };
 
-        DockPanel.SetDock(actions, Dock.Right);
+        actions.HorizontalAlignment = HorizontalAlignment.Right;
+        actions.VerticalAlignment = VerticalAlignment.Center;
 
         header.Children.Add(actions);
 
-        var nav = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
-        DockPanel.SetDock(nav, Dock.Left); header.Children.Add(nav);
+        var nav = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+        header.Children.Add(nav);
         nav.Children.Add(MakeButton("☰", () => SetMenu(!menuOpen)));
         var homeButton = FlatMenuButton("Home", () =>
         {
@@ -875,7 +874,6 @@ public class MainWindow : Window
         homeButton.Margin = new Thickness(2,0,6,0);
         System.Windows.Automation.AutomationProperties.SetName(homeButton, "Home / Dashboard");
         nav.Children.Add(homeButton);
-        powerButton = MakeButton("⏻ Start", TogglePower); nav.Children.Add(powerButton);
         quickProfiles=FlatMenuButton("Profile  ▾",OpenQuickProfiles);
         quickProfiles.FontSize=14; quickProfiles.FontWeight=FontWeights.SemiBold;
         quickProfiles.Width=172; quickProfiles.Padding=new Thickness(10,9,10,9);
@@ -885,7 +883,7 @@ public class MainWindow : Window
         redoButton=MakeButton("↷",()=>HistoryStep(true)); redoButton.ToolTip="Redo"; actions.Children.Add(redoButton);
 
         var virtualButton = MakeButton(
-            "Virtual Output: OFF",
+            "Start",
             () => { }
         );
 
@@ -893,8 +891,6 @@ public class MainWindow : Window
 
         outputButton=virtualButton;
         outputButton.Click+=(_,_)=>ToggleSelectedOutput();
-        sessionButton=MakeButton("Controllers: 0",OpenControllers);
-        nav.Children.Add(sessionButton);
 
         outputTypeButton = MakeButton("Automatic (Native)  ▾", OpenOutputTypes);
         outputTypeButton.ToolTip = "Virtual controller type";
@@ -902,16 +898,14 @@ public class MainWindow : Window
         actions.Children.Add(virtualButton);
 
 
-        // Independent centered branding row, above the toolbar.
-        var branding = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0,0,0,8) };
+        // Centered branding shares the toolbar row.
+        var branding = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
         var logo = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
         var logoMark = AppTheme.Logo(40); logoMark.Margin = new Thickness(0,0,10,0); logo.Children.Add(logoMark);
         logo.Children.Add(Text("BANG",32,AccentColor,true));
         logo.Children.Add(Text("Pad",32,TextColor,true));
         branding.Children.Add(logo);
-        DockPanel.SetDock(branding,Dock.Top); root.Children.Insert(0,branding);
-        header.LastChildFill = false;
-        header.Margin = new Thickness(0,0,0,4);
+        header.Children.Insert(0,branding);
         status.Text = "Searching for physical controller..."; status.Foreground = MutedColor;
         var connectionRow = new DockPanel { Margin = new Thickness(4,0,4,8), LastChildFill = true };
         dashboardSelectors = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
@@ -922,7 +916,7 @@ public class MainWindow : Window
         // FOOTER: metrics and calibration left, profile right, version below.
         var footer = new DockPanel { Margin = new Thickness(4,8,4,0) };
         DockPanel.SetDock(footer,Dock.Bottom); root.Children.Add(footer);
-        var version = Text("0.4.0 ALPHA 5.5 HF2",11,MutedColor);
+        var version = Text("0.4.0 ALPHA 5.6 HF4",11,MutedColor);
         version.HorizontalAlignment = HorizontalAlignment.Right;
         DockPanel.SetDock(version,Dock.Bottom); footer.Children.Add(version);
         var footerRight = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
@@ -988,7 +982,6 @@ public class MainWindow : Window
         void Nav(string label, Action action) { menu.Children.Add(FlatMenuButton(label,()=>{SetMenu(false);action();})); }
         Nav("⌂   Dashboard",ShowDashboard); Nav("▤   Presets / Profiles",LoadProfile);
         Nav("◇   Controller", OpenControllers);
-        Nav("◉   Triggers", OpenTriggers);
         Nav("▦   Button Mapping", OpenButtonMapping);
         Nav("◎   Calibration",OpenCalibration); Nav("∿   Performance",OpenPerformance); Nav("⚙   Settings",OpenSettings); Nav("♧   Community",OpenCommunity); Nav("ⓘ   About",OpenAbout);
         PreviewKeyDown += (_,e)=>{if(menuOpen && e.Key==System.Windows.Input.Key.Escape){SetMenu(false);e.Handled=true;}};
@@ -2126,6 +2119,7 @@ public class MainWindow : Window
 
     readonly DispatcherTimer reconnectTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     bool closingApp, reconnectWanted, shutdownComplete;
+    readonly HashSet<string> manuallyDisconnected = new(StringComparer.OrdinalIgnoreCase);
     string? rememberedPath;
     string ControllerPreferencePath => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BANGPad", "controller.json");
     void LoadControllerPreference() { try { if(File.Exists(ControllerPreferencePath)) rememberedPath=JsonSerializer.Deserialize<string>(File.ReadAllText(ControllerPreferencePath)); } catch { } }
@@ -2203,6 +2197,7 @@ public class MainWindow : Window
     }
     void ToggleSelectedOutput()
     {
+        if(starting || stopping || closingApp) return;
         if(sessions.Selected is not {} selected || !outputs.TryGetValue(selected,out var output))return;
         output.ToggleOutput();
     }
@@ -2214,6 +2209,7 @@ public class MainWindow : Window
         if(selected){CloseTuning();if(!ConfirmProfileChanges())return;if(pageHost.Content is not ControllerPage){LeavePage();pageHost.Content=dashboard;}}
         if(!selected && configurations.TryGetValue(session,out var config) && !ConfirmDeviceChanges(session,config))return;
         stopping=true;reconnectWanted=false;
+        manuallyDisconnected.Add(path);
         try {if(outputs.Remove(session,out var output))output.Dispose();await sessions.RemoveAsync(path);configurations.Remove(session);if(selected)RefreshSessionSelection();}
         catch(Exception ex){MessageBox.Show(ex.Message);}finally{stopping=false;}
     }
@@ -2222,12 +2218,12 @@ public class MainWindow : Window
         if(closingApp||starting||stopping)return;
         starting=true;
         try {
-            var devices=await Task.Run(()=>{HidHideManager.Authorize();return Devices.Find();});
+            var devices=await Task.Run(()=>Devices.Find());
             if(closingApp)return;
             var available = devices.Where(p => !sessions.Sessions.Any(s => string.Equals(s.Path,p,StringComparison.OrdinalIgnoreCase))).ToArray();
             string[] candidates;
             if (automatic)
-                candidates = available.OrderByDescending(p => string.Equals(p,preferred??rememberedPath,StringComparison.OrdinalIgnoreCase)).ToArray();
+                candidates = available.Where(p => !manuallyDisconnected.Contains(p)).OrderByDescending(p => string.Equals(p,preferred??rememberedPath,StringComparison.OrdinalIgnoreCase)).ToArray();
             else
             {
                 var path = Array.Find(available,p => string.Equals(p,preferred??rememberedPath,StringComparison.OrdinalIgnoreCase));
@@ -2235,17 +2231,19 @@ public class MainWindow : Window
                 candidates = path == null ? Array.Empty<string>() : new[]{path};
             }
             if(candidates.Length==0){if(sessions.Selected==null){status.Text="Select an available controller from Controllers.";if(automatic&&settings.AutoReconnect)reconnectWanted=true;}return;}
+            // Serialize authorization with UI-thread virtual output operations; avoid idle polling of HidHide.
+            HidHideManager.Authorize();
             foreach(var path in candidates)
             {
                 if(closingApp || sessions.Sessions.Length >= ControllerSessionManager.Capacity) break;
                 // Preserve existing XInput identity safety restrictions.
                 if(automatic && (sessions.Sessions.Any(s => ControllerRegistry.Resolve(s.Path) is XInputAdapter) ||
                     (sessions.Sessions.Length != 0 && ControllerRegistry.Resolve(path) is XInputAdapter))) continue;
-                try { await ConnectCandidate(path); }
+                try { await ConnectCandidate(path); if(!automatic) manuallyDisconnected.Remove(path); }
                 catch(Exception ex) { status.Text=ex.Message; if(!automatic) throw; }
             }
             reconnectWanted = automatic && sessions.Selected == null && settings.AutoReconnect;
-        }catch(Exception ex){status.Text=ex.Message;MessageBox.Show(ex.Message);}finally{starting=false;}
+        }catch(Exception ex){status.Text=ex.Message;if(!automatic)MessageBox.Show(ex.Message);}finally{starting=false;}
     }
     async Task ConnectCandidate(string path)
     {
@@ -2275,10 +2273,10 @@ public class MainWindow : Window
     }
     async Task ReconnectSessions()
     {
-        if(closingApp || starting || stopping || !settings.AutoReconnect) return;
-        if(sessions.Selected == null && reconnectWanted) { Connect(rememberedPath,true); return; }
+        if(closingApp || starting || stopping) return;
+        if(!settings.AutoReconnect) { if(settings.AutoConnect && sessions.Sessions.Length < ControllerSessionManager.Capacity) Connect(null,true); return; }
         var pending = sessions.Sessions.Where(s => !s.Running && !s.Bridge.PhysicalConnected).ToArray();
-        if(pending.Length == 0) return;
+        if(pending.Length == 0) { if(settings.AutoConnect && sessions.Sessions.Length < ControllerSessionManager.Capacity) Connect(null,true); return; }
         starting = true;
         try {
             var devices = await Task.Run(() => Devices.Find());
@@ -2295,14 +2293,13 @@ public class MainWindow : Window
             }
         } catch(Exception ex) { status.Text = "Reconnect: " + ex.Message; }
         finally { starting = false; }
+        if(!closingApp && settings.AutoConnect && sessions.Sessions.Length < ControllerSessionManager.Capacity) Connect(null,true);
     }
     void RefreshSessions()
     {
         RefreshDashboardSelectors();
-        sessionButton.Content=$"Controllers: {sessions.Sessions.Count(s=>s.Bridge.PhysicalConnected)}";
-        powerButton.Content=starting?"Starting...":stopping?"Stopping...":sessions.Selected==null?"⏻ Start":"⏻ Stop";
-        powerButton.IsEnabled=!starting&&!stopping;
-        outputButton.IsEnabled=bridge.PhysicalConnected&&!stopping;
+        outputButton.IsEnabled=bridge.PhysicalConnected&&!starting&&!stopping&&!closingApp;
+        outputButton.ToolTip=starting?"Controller initialization in progress":"Start / stop virtual output";
         outputTypeButton.IsEnabled=sessions.Selected!=null&&!starting&&!stopping;
         var outputChoice = sessions.Selected is {} session && selectedConfiguration is {} cfg
             ? VirtualOutputRegistry.Normalize(cfg.OutputChoice, ControllerRegistry.Resolve(session.Path).Profile)
@@ -2312,7 +2309,7 @@ public class MainWindow : Window
         outputTypeButton.ToolTip = "Virtual controller type: " + outputChoice;
         if (!outputTypeButton.IsEnabled && outputPopup != null) outputPopup.IsOpen = false;
         bool on=bridge.VirtualConnected&&virtualOutput?.IsHidden==true;
-        outputButton.Content=on?"Virtual Output: ON":bridge.VirtualRequested?"Virtual Output: Starting...":"Virtual Output: OFF";
+        outputButton.Content=on?"Stop":starting?"Connecting...":bridge.VirtualRequested?"Starting...":"Start";
         outputButton.Background=on?(settings.Mode=="Light"?VirtualOnLightBackground:VirtualOnBackground):RGB("#202020");outputButton.Foreground=on?(settings.Mode=="Light"?VirtualOnLightForeground:VirtualOnForeground):RGB("#F2F2F2");
     }
 

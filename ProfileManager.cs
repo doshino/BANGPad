@@ -50,7 +50,7 @@ public sealed class ProfileManager
     static void Validate(Store s)
     {
         if (s.Profiles == null || s.Profiles.Count == 0 || s.Profiles.Any(p => p == null) || !s.Profiles.Any(p => p.Id == s.Active) || s.Profiles.Select(p=>p.Id).Distinct().Count()!=s.Profiles.Count || s.Profiles.Select(p=>p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=s.Profiles.Count) throw new IOException("Invalid profile store.");
-        foreach(var p in s.Profiles) { if(string.IsNullOrWhiteSpace(p.Name) || p.Name.Length>80 || p.Id==Guid.Empty) throw new IOException("Invalid profile name or ID."); Check(p.Left); Check(p.Right); if (!p.LeftTrigger.Valid || !p.RightTrigger.Valid) throw new IOException("Invalid trigger deadzone."); }
+        foreach(var p in s.Profiles) { if(string.IsNullOrWhiteSpace(p.Name) || p.Name.Length>80 || p.Id==Guid.Empty) throw new IOException("Invalid profile name or ID."); Check(p.Left); Check(p.Right); if (!p.LeftTrigger.Valid || !p.RightTrigger.Valid) throw new IOException("Invalid trigger tuning."); }
     }
     void Commit(Store s)
     {
@@ -62,10 +62,10 @@ public sealed class ProfileManager
     public bool IsFavorite(Guid id) => Data.Favorites?.Contains(id)==true;
     public void ToggleFavorite(Guid id) { var list=(Data.Favorites??new List<Guid>()).ToList(); if(!list.Remove(id))list.Add(id); Commit(Data with {Favorites=list}); }
     public void Activate(Guid id) => Commit(Data with { Active = id });
-    public void Save(StickPair pair) => Replace(Active with { Left=pair.Left, Right=pair.Right, LeftTrigger=pair.LeftTrigger, RightTrigger=pair.RightTrigger });
+    public void Save(StickPair pair) => Replace(Active with { Left=pair.Left, Right=pair.Right, LeftTrigger=pair.LeftTrigger, RightTrigger=pair.RightTrigger, Mapping=pair.Mapping });
     void Replace(GameProfile p) => Commit(Data with { Profiles=Data.Profiles.Select(x=>x.Id==p.Id?p:x).ToList() });
     public void Rename(GameProfile p,string name) => Replace(p with {Name=name.Trim()});
-    public void Add(string name, StickPair pair) => Commit(Data with {Profiles=Data.Profiles.Append(new GameProfile(Guid.NewGuid(),name.Trim(),pair.Left,pair.Right,pair.LeftTrigger,pair.RightTrigger)).ToList()});
+    public void Add(string name, StickPair pair) => Commit(Data with {Profiles=Data.Profiles.Append(new GameProfile(Guid.NewGuid(),name.Trim(),pair.Left,pair.Right,pair.LeftTrigger,pair.RightTrigger,pair.Mapping)).ToList()});
     public void Delete(GameProfile p)
     {
         if(p.Id==Data.Active) throw new InvalidOperationException("Activate another profile first.");
