@@ -237,7 +237,7 @@ public class MainWindow : Window
         var panel=new StackPanel{Margin=new Thickness(24)};
         var hero=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};hero.Children.Add(AppTheme.Logo(88));
         var title=Text("BANGPad",30,AccentColor,true);title.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(title);
-        var version=Text("0.4.0 Alpha 7.4 HF1",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
+        var version=Text("0.4.0 Alpha 7.5",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
         var info=new StackPanel();info.Children.Add(Text("Precision without compromise",19,TextColor,true));info.Children.Add(new TextBlock{Text="Controller customization, directional deadzones, calibration, response curves and virtual output.",Foreground=MutedColor,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,12)});info.Children.Add(Text("Developed by Doshino  •  HIDMaestro & HidHide",13,MutedColor));
         panel.Children.Add(new Border{Child=info,Background=RGB("#191919"),BorderBrush=RGB("#383838"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(18),Margin=new Thickness(0,18,0,12)});
         var links=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};links.Children.Add(AppTheme.ActionButton("↗  GitHub",()=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad"){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(ex.Message);}}));links.Children.Add(AppTheme.ActionButton("♧  Community / Discord",OpenCommunity));panel.Children.Add(links);ShowAux("About BANGPad",panel,620,490);
@@ -279,7 +279,7 @@ public class MainWindow : Window
         var enabled=VButton("",()=>{});DockPanel.SetDock(enabled,Dock.Right);header.Children.Add(enabled);
         var title=Section("Vibration Tuning");title.Children.Add(Text("Customize game rumble and test your physical motors",12,MutedColor));header.Children.Add(title);panel.Children.Add(header);
         bool active=initial.Enabled,linked=false,editing=false;
-        var device=Section(physicalModel);var battery=Text("",13,MutedColor);device.Children.Add(Text(physicalConnection,13,MutedColor));device.Children.Add(battery);panel.Children.Add(Card(device));
+        var device=Section(physicalModel);var battery=Text("",13,MutedColor);device.Children.Add(Text(physicalConnection,13,MutedColor));device.Children.Add(battery);var profileLabel=Text("",13,MutedColor);device.Children.Add(profileLabel);panel.Children.Add(Card(device));
         var motors=new UniformGrid{Columns=2};panel.Children.Add(motors);
         var gainL=Gain(initial.Left);var gainR=Gain(initial.Right);
         var rings=new System.Windows.Shapes.Path[2];var values=new TextBlock[2];
@@ -296,7 +296,7 @@ public class MainWindow : Window
         var options=new DockPanel();var link=VButton("",()=>{});DockPanel.SetDock(link,Dock.Left);options.Children.Add(link);var reset=VButton("Restore Defaults",()=>Preset(100,true));DockPanel.SetDock(reset,Dock.Right);options.Children.Add(reset);panel.Children.Add(options);
         var presets=new UniformGrid{Columns=4,Margin=new Thickness(0,5,0,10)};
         foreach(var pair in new[]{("Off",0),("Light",25),("Medium",50),("Full",100)}){int v=pair.Item2;var btn=VButton($"{pair.Item1} · {v}%",()=>Preset(v));presets.Children.Add(btn);presetButtons.Add((btn,v));}panel.Children.Add(presets);
-        void Apply(){if(editing)return;target.MotorTuning=new(active,(int)gainL.Value,(int)gainR.Value);enabled.Content=active?"Game Vibration: Enabled":"Game Vibration: Disabled";enabled.Background=active?SelectedColor:ControlColor;link.Content=linked?"Link Motors: ON":"Link Motors: OFF";link.Background=linked?SelectedColor:ControlColor;
+        void Apply(){if(editing)return;target.MotorTuning=new(active,(int)gainL.Value,(int)gainR.Value);if(target==bridge)RefreshProfileStatus();enabled.Content=active?"Game Vibration: Enabled":"Game Vibration: Disabled";enabled.Background=active?SelectedColor:ControlColor;link.Content=linked?"Link Motors: ON":"Link Motors: OFF";link.Background=linked?SelectedColor:ControlColor;
             for(int i=0;i<2;i++){int v=(int)(i==0?gainL.Value:gainR.Value);values[i].Text=v+"%";double angle=Math.Min(359.99,active?v*3.6:0)*Math.PI/180;var g=new StreamGeometry();using(var ctx=g.Open()){ctx.BeginFigure(new Point(52,6),false,false);if(angle>0)ctx.ArcTo(new Point(52+46*Math.Sin(angle),52-46*Math.Cos(angle)),new Size(46,46),0,angle>Math.PI,SweepDirection.Clockwise,true,false);}g.Freeze();rings[i].Data=g;}
             foreach(var item in presetButtons)item.Button.Background=gainL.Value==item.Value&&gainR.Value==item.Value?SelectedColor:ControlColor;
         }
@@ -305,12 +305,13 @@ public class MainWindow : Window
         gainL.ValueChanged+=(_,_)=>Change(true);gainR.ValueChanged+=(_,_)=>Change(false);enabled.Click+=(_,_)=>{active=!active;Apply();};link.Click+=(_,_)=>{linked=!linked;Change(true);};
         var live=Section("Live Rumble Preview");var meters=new UniformGrid{Columns=2};live.Children.Add(meters);var meterText=new TextBlock[4];var bars=new Border[4];
         for(int i=0;i<4;i++){var s=new StackPanel{Margin=new Thickness(0,4,10,4)};meterText[i]=Text("",12,MutedColor);s.Children.Add(meterText[i]);var track=new Grid{Height=7};track.Children.Add(new Border{Background=ControlColor,CornerRadius=new CornerRadius(4)});var fill=new Border{Background=i<2?MutedColor:AccentColor,CornerRadius=new CornerRadius(4),HorizontalAlignment=HorizontalAlignment.Left,Width=0};bars[i]=fill;track.Children.Add(fill);s.Children.Add(track);meters.Children.Add(s);}panel.Children.Add(Card(live));
-        void RefreshRumble(){var p=target.MotorPreview;int P(byte v)=>(v*100+127)/255;int[] vals={P(p.InputLeft),P(p.InputRight),P(p.OutputLeft),P(p.OutputRight)};string[] names={"Left game input","Right game input","Left tuned output","Right tuned output"};for(int i=0;i<4;i++){int v=target.VibrationAvailable?vals[i]:0;meterText[i].Text=$"{names[i]} · {v}%";if(bars[i].Parent is Grid track)bars[i].Width=track.ActualWidth*v/100;}battery.Text=target.VibrationAvailable?target.Battery.Display:"Controller disconnected";}
+        void RefreshRumble(){if(target==bridge){var current=target.MotorTuning;if(current!=new VibrationTuning(active,(int)gainL.Value,(int)gainR.Value)){editing=true;active=current.Enabled;gainL.Value=current.Left;gainR.Value=current.Right;linked=false;editing=false;Apply();}profileLabel.Text=profiles==null?"Profile unavailable":$"Active Profile: {profiles.Active.Name} · {(profiles.Active.Pair==bridge.Tunings?"Saved":"Unsaved")}";}var p=target.MotorPreview;int P(byte v)=>(v*100+127)/255;int[] vals={P(p.InputLeft),P(p.InputRight),P(p.OutputLeft),P(p.OutputRight)};string[] names={"Left game input","Right game input","Left tuned output","Right tuned output"};for(int i=0;i<4;i++){int v=target.VibrationAvailable?vals[i]:0;meterText[i].Text=$"{names[i]} · {v}%";if(bars[i].Parent is Grid track)bars[i].Width=track.ActualWidth*v/100;}battery.Text=target.VibrationAvailable?target.Battery.Display:"Controller disconnected";}
         var manual=Section("Manual Vibration Test");manual.Children.Add(Text("Independent of game tuning",12,MutedColor));
         Slider TestSlider(string name,int value,int min,int max,int step,string unit){var s=Gain(value,min,max,step);var label=Text(name+" · "+value+unit,13,TextColor);manual.Children.Add(label);manual.Children.Add(s);s.ValueChanged+=(_,_)=>label.Text=name+" · "+(int)s.Value+unit;return s;}
         var left=TestSlider("Left motor",100,0,100,1,"%");var right=TestSlider("Right motor",100,0,100,1,"%");var duration=TestSlider("Duration",1000,500,3000,500," ms");var feedback=Text("Ready",13,MutedColor);int revision=0;
         async Task Run(bool l,bool r){int id=++revision;try{feedback.Text="Testing...";await target.TestVibration(l?(int)left.Value:0,r?(int)right.Value:0,(int)duration.Value);if(id==revision)feedback.Text="Finished";}catch(Exception ex){if(id==revision)feedback.Text=ex.Message;}}
         var actions=new UniformGrid{Columns=2};actions.Children.Add(VButton("Test Left Motor",()=>{_=Run(true,false);}));actions.Children.Add(VButton("Test Right Motor",()=>{_=Run(false,true);}));actions.Children.Add(VButton("Test Both Motors",()=>{_=Run(true,true);}));actions.Children.Add(VButton("Stop Vibration",()=>{revision++;target.StopVibration();feedback.Text="Stopped";}));manual.Children.Add(actions);manual.Children.Add(feedback);panel.Children.Add(Card(manual));
+        var alerts=Section("Battery Notifications");var alertToggle=VButton(settings.LowBatteryAlerts?"Low Battery Alert: ON":"Low Battery Alert: OFF",()=>{});alerts.Children.Add(alertToggle);var threshold=Gain(Math.Clamp(settings.LowBatteryThreshold,5,50),5,50,5);var thresholdLabel=Text($"Battery Threshold · {(int)threshold.Value}%",13,TextColor);alerts.Children.Add(thresholdLabel);alerts.Children.Add(threshold);threshold.IsEnabled=settings.LowBatteryAlerts;void SaveAlerts(bool on,int level){try{var next=settings with {LowBatteryAlerts=on,LowBatteryThreshold=level};next.Save();settings=next;alertToggle.Content=on?"Low Battery Alert: ON":"Low Battery Alert: OFF";threshold.IsEnabled=on;thresholdLabel.Text=$"Battery Threshold · {level}%";if(!on)batteryAlerted.Clear();}catch(Exception ex){MessageBox.Show(ex.Message);}}alertToggle.Click+=(_,_)=>SaveAlerts(!settings.LowBatteryAlerts,(int)threshold.Value);threshold.ValueChanged+=(_,_)=>SaveAlerts(settings.LowBatteryAlerts,(int)threshold.Value);panel.Children.Add(Card(alerts));
         var rumbleTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(100)};rumbleTimer.Tick+=(_,_)=>RefreshRumble();Apply();RefreshRumble();ShowPage(Scroll(panel),()=>{rumbleTimer.Stop();revision++;target.StopVibration();});rumbleTimer.Start();
     }
     void OpenBindStudio() { var page = new BindStudioPage(TextColor, MutedColor, AccentColor, PanelColor, BorderColor, ControlColor, SelectedColor, () => sessions.Sessions.Where(s => s.Bridge.PhysicalConnected).Take(4).Select(s => (s.Path, ControllerRegistry.Resolve(s.Path).Model, s == sessions.Selected)).ToArray(), SelectSession, () => !starting && !stopping && !closingApp, () => bridge, () => profiles?.Active.Binds ?? Array.Empty<SavedBind>(), value => { if(profiles==null || sessions.Selected==null)throw new InvalidOperationException("Connect a controller first."); profiles.SaveBinds(value); bridge.SetBindLibrary(profiles.Active.Binds); }); ShowPage(page, page.Dispose); }
@@ -501,7 +502,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.4.0 Alpha 7.4 HF1";
+        Title = "BANGPad - 0.4.0 Alpha 7.5";
         UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
@@ -536,7 +537,7 @@ public class MainWindow : Window
 
         timer.Start();
 
-        Loaded += (_, _) => { if(settings.RememberController)LoadControllerPreference(); reconnectTimer.Tick += async (_, _) => await ReconnectSessions(); reconnectTimer.Start(); if(settings.AutoConnect)Connect(null,true); if(settings.StartMinimized){WindowState=WindowState.Minimized;} if(settings.CheckUpdates)_=CheckRelease(); };
+        Loaded += (_, _) => { if(settings.RememberController)LoadControllerPreference(); reconnectTimer.Tick += async (_, _) => { CheckBatteryAlerts(); await ReconnectSessions(); }; reconnectTimer.Start(); if(settings.AutoConnect)Connect(null,true); if(settings.StartMinimized){WindowState=WindowState.Minimized;} if(settings.CheckUpdates)_=CheckRelease(); };
 
         Closing += async (_, e) =>
         {
@@ -965,7 +966,7 @@ public class MainWindow : Window
         // FOOTER: metrics and calibration left, profile right, version below.
         var footer = new DockPanel { Margin = new Thickness(4,8,4,0) };
         DockPanel.SetDock(footer,Dock.Bottom); root.Children.Add(footer);
-        var version = Text("0.4.0 ALPHA 7.4 HF1",11,MutedColor);
+        var version = Text("0.4.0 ALPHA 7.5",11,MutedColor);
         version.HorizontalAlignment = HorizontalAlignment.Right;
         DockPanel.SetDock(version,Dock.Bottom); footer.Children.Add(version);
         var footerRight = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
@@ -2169,6 +2170,8 @@ public class MainWindow : Window
             ? paths[list.SelectedIndex] : null;
     }
 
+    readonly HashSet<string> batteryAlerted=new(StringComparer.OrdinalIgnoreCase);
+    void CheckBatteryAlerts(){if(closingApp||tray==null)return;var live=sessions.Sessions.Where(s=>s.Bridge.PhysicalConnected).ToArray();batteryAlerted.RemoveWhere(path=>!live.Any(s=>s.Path==path));if(!settings.LowBatteryAlerts){batteryAlerted.Clear();return;}int limit=Math.Clamp(settings.LowBatteryThreshold,5,50);foreach(var s in live){var b=s.Bridge.Battery;if(!b.Available)continue;if(b.Power!=BatteryPower.Discharging||b.Percent>limit){batteryAlerted.Remove(s.Path);continue;}if(batteryAlerted.Add(s.Path)){tray.Visible=true;tray.ShowBalloonTip(5000,"Low Controller Battery",$"{ControllerRegistry.Resolve(s.Path).Model}: ~{b.Percent}% battery remaining.",System.Windows.Forms.ToolTipIcon.Warning);}}}
     readonly DispatcherTimer reconnectTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     bool closingApp, reconnectWanted, shutdownComplete;
     readonly HashSet<string> manuallyDisconnected = new(StringComparer.OrdinalIgnoreCase);

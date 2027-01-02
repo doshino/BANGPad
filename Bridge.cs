@@ -10,7 +10,7 @@ namespace StickLab;
 public sealed class Bridge
 {
     volatile VibrationSession? vibration;
-    public VibrationTuning MotorTuning { get => vibration?.Tuning ?? VibrationTuning.Default; set { var motor=vibration;if(motor!=null)motor.Tuning=value; } }
+    public VibrationTuning MotorTuning { get => pair.Motors ?? VibrationTuning.Default; set { var normalized=value.Normalize(); pair=pair with { Motors=normalized==VibrationTuning.Default?null:normalized }; var motor=vibration;if(motor!=null)motor.Tuning=normalized; } }
     public RumblePreview MotorPreview => vibration?.Preview ?? default;
     public bool VibrationAvailable => PhysicalConnected && vibration!=null;
     public Task TestVibration(int left,int right,int ms) => vibration?.Test(left,right,ms) ?? Task.FromException(new InvalidOperationException("Vibration unavailable"));
@@ -51,7 +51,7 @@ public sealed class Bridge
     public void CancelBindTest(){Volatile.Write(ref armedBind,null);Interlocked.Exchange(ref bindRequest,new BindRequest(null));}
     volatile StickPair pair = new(new Tuning(), new Tuning());
     public StickPair Tunings => pair;
-    public void SetTunings(StickPair value) => pair = value;
+    public void SetTunings(StickPair value) { var previous=MotorTuning; pair=value; if(previous!=MotorTuning && vibration is {} motor) motor.Tuning=MotorTuning; }
     public Tuning Left { get => pair.Left; set => pair = pair with { Left = value }; }
     public Tuning Right { get => pair.Right; set => pair = pair with { Right = value }; }
     public volatile CalibrationSettings Calibration = new();
@@ -257,7 +257,7 @@ public sealed class Bridge
         {
             using var stream = adapter.OpenInput(path);
 
-            if(VibrationOutput.Supported(adapter)) vibration=new VibrationSession(path,adapter is DualShock4BluetoothAdapter);
+            if(VibrationOutput.Supported(adapter)) { vibration=new VibrationSession(path,adapter is DualShock4BluetoothAdapter); vibration.Tuning=MotorTuning; }
             PhysicalConnected = true;
 
             Status = $"Physical input active ({stream.ReportLength} bytes)";

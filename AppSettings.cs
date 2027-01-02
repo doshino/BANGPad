@@ -26,6 +26,8 @@ public sealed record AppSettings
     public bool RawInput {get;init;}=true;
     public bool CheckUpdates {get;init;}=true;
     public bool Notifications {get;init;}
+    public bool LowBatteryAlerts {get;init;}=true;
+    public int LowBatteryThreshold {get;init;}=20;
     public double? X {get;init;}
     public double? Y {get;init;}
     public double? Width {get;init;}
