@@ -23,7 +23,7 @@ public sealed class GenericHidAdapter : IControllerAdapter
     readonly byte[] xboxReport = new byte[12];
     readonly XInputAdapter xbox = new();
     [DllImport("hid.dll")] static extern int HidP_GetUsages(int type, ushort page, ushort link, [Out] ushort[] usages, ref uint count, IntPtr data, byte[] report, uint length);
-    public static string MappingPath(string path) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BANGPad", "HidMappings", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant())))[..24] + ".json");
+    public static string MappingPath(string path) => Path.Combine(AppStorage.Folder, "HidMappings", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant())))[..24] + ".json");
     void LoadMapping() {
         string file = MappingPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);

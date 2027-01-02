@@ -57,11 +57,18 @@ public static class AppTheme
         themedLogo=System.Windows.Media.Imaging.BitmapSource.Create(source.PixelWidth,source.PixelHeight,source.DpiX,source.DpiY,PixelFormats.Bgra32,null,pixels,stride);
         themedLogo.Freeze();cachedLogoAccent=accent;return themedLogo;
     }
+    static readonly List<WeakReference<Image>> logoImages=new();
+    static void RefreshLogos(){
+        var source=LogoSource();
+        for(int i=logoImages.Count-1;i>=0;i--){
+            if(logoImages[i].TryGetTarget(out var image)) image.Source=source;
+            else logoImages.RemoveAt(i);
+        }
+    }
     public static FrameworkElement Logo(double size){
         var image=new Image{Width=size,Height=size,Stretch=Stretch.Uniform,Source=LogoSource()};
-        Action refresh=()=>image.Source=LogoSource();
-        image.Loaded+=(_,_)=>{Changed-=refresh;Changed+=refresh;refresh();};
-        image.Unloaded+=(_,_)=>Changed-=refresh;
+        logoImages.Add(new WeakReference<Image>(image));
+        image.Loaded+=(_,_)=>image.Source=LogoSource();
         return image;
     }
     public static LinearGradientBrush SidebarGradient(){
@@ -80,6 +87,6 @@ public static class AppTheme
         box.Template=(ControlTemplate)System.Windows.Markup.XamlReader.Parse(Markup("""<ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="TextBox"><Border x:Name="frame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}"><ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="frame" Property="BorderBrush" Value="#777777"/></Trigger><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="frame" Property="BorderBrush" Value="#FF3333"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger></ControlTemplate.Triggers></ControlTemplate>"""));
     }
     public static event Action? Changed;
-    public static void Apply(AppSettings s){current=Normalize(s);foreach(var pair in entries)pair.Value.Color=Map(pair.Key);Changed?.Invoke();}
+    public static void Apply(AppSettings s){current=Normalize(s);foreach(var pair in entries)pair.Value.Color=Map(pair.Key);RefreshLogos();Changed?.Invoke();}
     public static void ScaleRoot(FrameworkElement root){root.LayoutTransform=new ScaleTransform(Scale,Scale);}
 }

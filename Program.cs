@@ -27,14 +27,25 @@ public class Program : Application
                 Environment.ExitCode = ControllerSelfTests.Run();
                 return;
             }
-            var app=new Program(); AppTheme.Apply(AppSettings.Load()); app.Run(new MainWindow());
+            bool firstLaunch = FirstLaunchState.ShouldShow();
+            var app=new Program(); AppTheme.Apply(AppSettings.Load()); app.Run(new MainWindow(firstLaunch));
         }
         catch (Exception ex)
         {
-            File.WriteAllText("crash.log", ex.ToString());
+            string? log = null;
+            try
+            {
+                var folder = System.IO.Path.Combine(AppStorage.Folder, "Logs");
+                Directory.CreateDirectory(folder);
+                var path = System.IO.Path.Combine(folder, "crash.log");
+                File.WriteAllText(path, AppVersion.Display + Environment.NewLine + DateTimeOffset.Now + Environment.NewLine + ex);
+                log = path;
+            }
+            catch { }
+            Environment.ExitCode = 1;
 
             MessageBox.Show(
-                ex.ToString(),
+                ex.Message + (log == null ? "" : "\n\nCrash log: " + log),
                 "BANGPad - Error"
             );
         }
@@ -141,7 +152,7 @@ public class MainWindow : Window
     Border sidebar = null!;
     Action? leavePage;
     Action? leaveCurve;
-    bool stopping, starting, menuOpen;
+    bool stopping, starting, menuOpen, discovering;
     Border menuShade = null!;
     readonly TranslateTransform menuSlide = new(-330, 0);
     void SetMenu(bool open)
@@ -216,7 +227,7 @@ public class MainWindow : Window
         var caption=Text(title,16,TextColor,true); header.Children.Add(caption);
         caption.MouseLeftButtonDown+=(_,e)=>{if(e.LeftButton==System.Windows.Input.MouseButtonState.Pressed) window.DragMove();};
         var separator=new Border { Height=1, Background=BorderColor, Margin=new Thickness(16,0,16,0) }; DockPanel.SetDock(separator,Dock.Top); layout.Children.Add(separator);
-        layout.Children.Add(content is SettingsPage ? content : Scroll(content)); window.Content=frame;
+        layout.Children.Add(content is SettingsPage or FirstLaunchWizard ? content : Scroll(content)); window.Content=frame;
         window.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape){window.Close();e.Handled=true;}};
         window.ShowDialog();
     }
@@ -226,18 +237,22 @@ public class MainWindow : Window
     readonly Line aimLine=new(){X1=200,Y1=200,Stroke=AccentColor,StrokeThickness=1.5,IsHitTestVisible=false};
     readonly Polyline trail=new(){Stroke=AccentColor,StrokeThickness=1,Opacity=.55,IsHitTestVisible=false};
     int trailStick=-1;
-    void OpenSettings()=>ShowAux("BANGPad - Settings",new SettingsPage(settings,ApplySettings),940,690);
+    void OpenSettings()=>ShowAux("BANGPad - Settings",new SettingsPage(settings,ApplySettings,OpenFirstLaunch),940,690);
+    void OpenFirstLaunch()
+    {
+        ShowAux("BANGPad - First Launch Setup", new FirstLaunchWizard(settings, ApplySettings), 900, 680);
+    }
     async Task ApplySettings(AppSettings next){if(next.StartWithWindows!=settings.StartWithWindows)await AppSettings.Startup(next.StartWithWindows);next.Save();settings=next;AppTheme.Apply(settings);if(Content is FrameworkElement root)AppTheme.ScaleRoot(root);Topmost=settings.AlwaysOnTop;if(!settings.AutoReconnect)reconnectWanted=false;if(!settings.RememberController){rememberedPath=null;try{File.Delete(ControllerPreferencePath);}catch{}}}
     void RestoreTray(){if(closingApp)return;Show();WindowState=WindowState.Normal;Activate();if(tray!=null)tray.Visible=false;}
     void HideTray(){if(closingApp||tray==null)return;tray.Visible=true;Hide();if(settings.Notifications)tray.ShowBalloonTip(1500,"BANGPad","Running in the background",System.Windows.Forms.ToolTipIcon.Info);}
     void InitTray(){tray=new System.Windows.Forms.NotifyIcon{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??System.Drawing.SystemIcons.Application,Text="BANGPad"};var menu=new System.Windows.Forms.ContextMenuStrip();menu.Items.Add("Open BANGPad",null,(_,_)=>Dispatcher.Invoke(RestoreTray));menu.Items.Add("Exit",null,(_,_)=>Dispatcher.Invoke(()=>{if(closingApp)return;exitRequested=true;Close();}));tray.ContextMenuStrip=menu;tray.DoubleClick+=(_,_)=>Dispatcher.Invoke(RestoreTray);}
     void SaveBounds(){if(!settings.RememberWindow)return;var b=RestoreBounds;if(b.IsEmpty||!double.IsFinite(b.X)||!double.IsFinite(b.Y)||b.Width<MinWidth||b.Height<MinHeight)return;try{settings=settings with{X=b.X,Y=b.Y,Width=b.Width,Height=b.Height};settings.Save();}catch{}}
-    async Task CheckRelease(){try{using var http=new System.Net.Http.HttpClient{Timeout=TimeSpan.FromSeconds(8)};http.DefaultRequestHeaders.UserAgent.ParseAdd("BANGPad/0.3.0");using var doc=JsonDocument.Parse(await http.GetStringAsync("https://api.github.com/repos/Doshino/BANGPad/releases/latest"));var tag=doc.RootElement.GetProperty("tag_name").GetString()??"";if(Version.TryParse(tag.TrimStart('v').Split('-')[0],out var v)&&v>new Version(0,3,0)&&!closingApp&&settings.CheckUpdates)MessageBox.Show("New release available: "+tag+"\nhttps://github.com/Doshino/BANGPad/releases","BANGPad");}catch{}}
+    async Task CheckRelease(){try{using var http=new System.Net.Http.HttpClient{Timeout=TimeSpan.FromSeconds(8)};http.DefaultRequestHeaders.UserAgent.ParseAdd("BANGPad/" + AppVersion.Package);using var doc=JsonDocument.Parse(await http.GetStringAsync("https://api.github.com/repos/Doshino/BANGPad/releases?per_page=100"));foreach(var release in doc.RootElement.EnumerateArray()){if(release.GetProperty("draft").GetBoolean())continue;var tag=release.GetProperty("tag_name").GetString()??"";if(AppVersion.IsNewerRelease(tag)&&!closingApp&&settings.CheckUpdates){MessageBox.Show("New release available: "+tag+"\nhttps://github.com/Doshino/BANGPad/releases","BANGPad");break;}}}catch{}}
     void OpenAbout() {
         var panel=new StackPanel{Margin=new Thickness(24)};
         var hero=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};hero.Children.Add(AppTheme.Logo(88));
         var title=Text("BANGPad",30,AccentColor,true);title.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(title);
-        var version=Text("0.4.0 Alpha 7.6",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
+        var version=Text(AppVersion.Display + " | " + AppStorage.Edition,13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
         var info=new StackPanel();info.Children.Add(Text("Precision without compromise",19,TextColor,true));info.Children.Add(new TextBlock{Text="Controller customization, directional deadzones, calibration, response curves and virtual output.",Foreground=MutedColor,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,12)});info.Children.Add(Text("Developed by Doshino  •  HIDMaestro & HidHide",13,MutedColor));
         panel.Children.Add(new Border{Child=info,Background=RGB("#191919"),BorderBrush=RGB("#383838"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(18),Margin=new Thickness(0,18,0,12)});
         var links=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};links.Children.Add(AppTheme.ActionButton("↗  GitHub",()=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad"){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(ex.Message);}}));links.Children.Add(AppTheme.ActionButton("♧  Community / Discord",OpenCommunity));panel.Children.Add(links);ShowAux("About BANGPad",panel,620,490);
@@ -500,9 +515,9 @@ public class MainWindow : Window
     // WINDOW
     // ==========================================
 
-    public MainWindow()
+    public MainWindow(bool firstLaunch = false)
     {
-        Title = "BANGPad - 0.4.0 Alpha 7.6";
+        Title = "BANGPad - " + AppVersion.Display;
         UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
@@ -537,7 +552,7 @@ public class MainWindow : Window
 
         timer.Start();
 
-        Loaded += (_, _) => { if(settings.RememberController)LoadControllerPreference(); reconnectTimer.Tick += async (_, _) => { CheckBatteryAlerts(); await ReconnectSessions(); }; reconnectTimer.Start(); if(settings.AutoConnect)Connect(null,true); if(settings.StartMinimized){WindowState=WindowState.Minimized;} if(settings.CheckUpdates)_=CheckRelease(); };
+        Loaded += (_, _) => { if(firstLaunch){firstLaunch=false;OpenFirstLaunch();} if(settings.RememberController)LoadControllerPreference(); reconnectTimer.Tick += async (_, _) => { CheckBatteryAlerts(); await ReconnectSessions(); }; reconnectTimer.Start(); if(settings.AutoConnect)Connect(null,true); if(settings.StartMinimized){WindowState=WindowState.Minimized;} if(settings.CheckUpdates)_=CheckRelease(); };
 
         Closing += async (_, e) =>
         {
@@ -966,7 +981,7 @@ public class MainWindow : Window
         // FOOTER: metrics and calibration left, profile right, version below.
         var footer = new DockPanel { Margin = new Thickness(4,8,4,0) };
         DockPanel.SetDock(footer,Dock.Bottom); root.Children.Add(footer);
-        var version = Text("0.4.0 ALPHA 7.6",11,MutedColor);
+        var version = Text(AppVersion.Display.ToUpperInvariant(),11,MutedColor);
         version.HorizontalAlignment = HorizontalAlignment.Right;
         DockPanel.SetDock(version,Dock.Bottom); footer.Children.Add(version);
         var footerRight = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
@@ -2176,7 +2191,7 @@ public class MainWindow : Window
     bool closingApp, reconnectWanted, shutdownComplete;
     readonly HashSet<string> manuallyDisconnected = new(StringComparer.OrdinalIgnoreCase);
     string? rememberedPath;
-    string ControllerPreferencePath => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BANGPad", "controller.json");
+    string ControllerPreferencePath => System.IO.Path.Combine(AppStorage.Folder, "controller.json");
     void LoadControllerPreference() { try { if(File.Exists(ControllerPreferencePath)) rememberedPath=JsonSerializer.Deserialize<string>(File.ReadAllText(ControllerPreferencePath)); } catch { } }
     void RememberController(string path) { rememberedPath=path; try { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(ControllerPreferencePath)!); File.WriteAllText(ControllerPreferencePath,JsonSerializer.Serialize(path)); } catch { } }
     void OpenControllers()
@@ -2270,11 +2285,11 @@ public class MainWindow : Window
     }
     async void Connect(string? preferred=null,bool automatic=false)
     {
-        if(closingApp||starting||stopping)return;
-        starting=true;
+        if(closingApp||starting||stopping||discovering)return;
+        discovering=true;
         try {
             var devices=await Task.Run(()=>Devices.Find());
-            if(closingApp)return;
+            if(closingApp||starting||stopping)return;
             var available = devices.Where(p => !sessions.Sessions.Any(s => string.Equals(s.Path,p,StringComparison.OrdinalIgnoreCase))).ToArray();
             string[] candidates;
             if (automatic)
@@ -2286,6 +2301,7 @@ public class MainWindow : Window
                 candidates = path == null ? Array.Empty<string>() : new[]{path};
             }
             if(candidates.Length==0){if(sessions.Selected==null){status.Text="Select an available controller from Controllers.";if(automatic&&settings.AutoReconnect)reconnectWanted=true;}return;}
+            starting=true;
             // Serialize authorization with UI-thread virtual output operations; avoid idle polling of HidHide.
             HidHideManager.Authorize();
             foreach(var path in candidates)
@@ -2298,7 +2314,7 @@ public class MainWindow : Window
                 catch(Exception ex) { status.Text=ex.Message; if(!automatic) throw; }
             }
             reconnectWanted = automatic && sessions.Selected == null && settings.AutoReconnect;
-        }catch(Exception ex){status.Text=ex.Message;if(!automatic)MessageBox.Show(ex.Message);}finally{starting=false;}
+        }catch(Exception ex){status.Text=ex.Message;if(!automatic)MessageBox.Show(ex.Message);}finally{starting=false;discovering=false;}
     }
     async Task ConnectCandidate(string path)
     {
@@ -2329,13 +2345,16 @@ public class MainWindow : Window
     }
     async Task ReconnectSessions()
     {
-        if(closingApp || starting || stopping) return;
+        if(closingApp || starting || stopping || discovering) return;
         if(!settings.AutoReconnect) { if(settings.AutoConnect && sessions.Sessions.Length < ControllerSessionManager.Capacity) Connect(null,true); return; }
         var pending = sessions.Sessions.Where(s => !s.Running && !s.Bridge.PhysicalConnected).ToArray();
         if(pending.Length == 0) { if(settings.AutoConnect && sessions.Sessions.Length < ControllerSessionManager.Capacity) Connect(null,true); return; }
-        starting = true;
+        discovering = true;
         try {
             var devices = await Task.Run(() => Devices.Find());
+            if(closingApp || starting || stopping) return;
+            pending = pending.Where(s => sessions.Sessions.Contains(s) && !s.Running && !s.Bridge.PhysicalConnected && devices.Any(p => string.Equals(p,s.Path,StringComparison.OrdinalIgnoreCase))).ToArray();
+            starting = pending.Length != 0;
             foreach(var session in pending) {
                 if(closingApp || !settings.AutoReconnect) break;
                 if(!devices.Any(p => string.Equals(p,session.Path,StringComparison.OrdinalIgnoreCase))) continue;
@@ -2348,7 +2367,7 @@ public class MainWindow : Window
                 if(!closingApp && session.Bridge.PhysicalConnected) output.ResumeAfterReconnect();
             }
         } catch(Exception ex) { status.Text = "Reconnect: " + ex.Message; }
-        finally { starting = false; }
+        finally { starting = false; discovering = false; }
         if(!closingApp && settings.AutoConnect && sessions.Sessions.Length < ControllerSessionManager.Capacity) Connect(null,true);
     }
     void RefreshSessions()

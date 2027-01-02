@@ -36,3 +36,18 @@ Desktop.ini
 # Temporary controller diagnostics
 Capture-DS3*.ps1
 DS3*reports.txt
+
+# Release output and portable user data
+dist/
+Data/
+portable.flag
+*.sha256
+*.zip
+*.exe
+
+# Local application data
+profiles.json
+settings.json
+setup-state.json
+appsettings.json
+self-test.log

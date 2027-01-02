@@ -26,7 +26,7 @@ public sealed class ProfileManager
         var t = new Tuning(Shape: "Disabled");
         var p = new GameProfile(Guid.NewGuid(), "Default", t, t);
         var list = new List<GameProfile> { p };
-        foreach (var path in new[] { Path.GetFullPath("profile.json"), Path.Combine(AppContext.BaseDirectory, "profile.json") }.Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var path in (AppStorage.IsPortable ? Array.Empty<string>() : new[] { Path.GetFullPath("profile.json"), Path.Combine(AppContext.BaseDirectory, "profile.json") }.Distinct(StringComparer.OrdinalIgnoreCase)))
         {
             if (!File.Exists(path)) continue;
             var old = JsonSerializer.Deserialize<Tuning[]>(File.ReadAllText(path));
