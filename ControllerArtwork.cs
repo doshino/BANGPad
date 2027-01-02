@@ -107,9 +107,9 @@ internal sealed class ControllerArtwork
         Begin(30, 45, 0.350140056, 316.876751);
         Add(Geometry.Parse("M245 110 V98 Q324 54 413 89 V110Z"), "#15191e", "#9ca9b6", 3.8, PadButton.LeftTrigger, 1, 1, 0, 0);
         Add(Geometry.Parse("M1075 110 V89 Q1164 54 1243 98 V110Z"), "#15191e", "#9ca9b6", 3.8, PadButton.RightTrigger, 1, 1, 0, 0);
+        Add(Geometry.Parse("M231 116 Q327 71 445 116 H1043 Q1161 71 1257 116 C1300 182 1331 222 1351 322 C1385 456 1410 621 1424 770 C1428 855 1363 918 1273 918 C1200 918 1151 874 1131 812 L1070 635 Q1064 620 1047 611 H441 Q424 620 418 635 L357 812 C337 874 288 918 215 918 C125 918 60 855 64 770 C78 621 103 456 137 322 C157 222 188 182 231 116Z"), "#15191e", "#9ca9b6", 5, null, 1, 1, 0, 0);
         Add(Geometry.Parse("M231 116 Q327 71 445 116 L431 151 H215Z"), "#15191e", "#9ca9b6", 3.8, PadButton.LeftBumper, 1, 1, 0, 0);
         Add(Geometry.Parse("M1257 116 Q1161 71 1043 116 L1057 151 H1273Z"), "#15191e", "#9ca9b6", 3.8, PadButton.RightBumper, 1, 1, 0, 0);
-        Add(Geometry.Parse("M231 116 Q327 71 445 116 H1043 Q1161 71 1257 116 C1300 182 1331 222 1351 322 C1385 456 1410 621 1424 770 C1428 855 1363 918 1273 918 C1200 918 1151 874 1131 812 L1070 635 Q1064 620 1047 611 H441 Q424 620 418 635 L357 812 C337 874 288 918 215 918 C125 918 60 855 64 770 C78 621 103 456 137 322 C157 222 188 182 231 116Z"), "#15191e", "#9ca9b6", 5, null, 1, 1, 0, 0);
         Add(Geometry.Parse("M69 713 C75 792 253 861 357 812 M1419 713 C1413 792 1235 861 1131 812"), "none", "#65717e", 3.8, null, 1, 1, 0, 0);
         Add(new EllipseGeometry(new Point(322, 312), 158, 158), "none", "#9ca9b6", 3.8, null, 1, 1, 0, 0);
         Add(new EllipseGeometry(new Point(1170, 312), 158, 158), "none", "#9ca9b6", 3.8, null, 1, 1, 0, 0);
@@ -159,6 +159,8 @@ internal sealed class ControllerArtwork
         Add(new EllipseGeometry(new Point(744, 443), 6, 6), "none", "#9ca9b6", 3.2, null, 1, 1, 0, 0);
         Add(new EllipseGeometry(new Point(768, 443), 6, 6), "none", "#9ca9b6", 3.2, null, 1, 1, 0, 0);
         Add(new EllipseGeometry(new Point(744, 505), 34, 34), "none", "#9ca9b6", 3.8, PadButton.Home, 1, 1, 0, 0);
+        Label("L1", 330, 137, 23, 1, 1, 0, 0);
+        Label("R1", 1158, 137, 23, 1, 1, 0, 0);
         Label("PS", 744, 514, 25, 1, 1, 0, 0);
         Label("SHARE", 468, 133, 19, 1, 1, 0, 0);
         Label("OPTIONS", 1024, 133, 19, 1, 1, 0, 0);
