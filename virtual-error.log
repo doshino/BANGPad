@@ -1,8 +1,0 @@
-System.IO.IOException: HidHide:  Error code 0x0005 at src\FilterDriverProxy.cpp(33) `anonymous-namespace'::Device: Acesso negado.
-
- (exit 31)
-   at StickLab.HidHideManager.Run(String[] args) in C:\Users\craft\Downloads\StickLab-Alpha-0.0.2\HidHideManager.cs:line 35
-   at StickLab.HidHideManager.Authorize() in C:\Users\craft\Downloads\StickLab-Alpha-0.0.2\HidHideManager.cs:line 41
-   at StickLab.HidHideManager.HideCore(String path) in C:\Users\craft\Downloads\StickLab-Alpha-0.0.2\HidHideManager.cs:line 80
-   at StickLab.HidHideManager.Hide(String path) in C:\Users\craft\Downloads\StickLab-Alpha-0.0.2\HidHideManager.cs:line 74
-   at StickLab.VirtualOutput.Refresh(Object sender, EventArgs e) in C:\Users\craft\Downloads\StickLab-Alpha-0.0.2\VirtualOutput.cs:line 68
