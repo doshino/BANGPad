@@ -51,12 +51,16 @@ public static class ControllerSelfTests
         });
         Test("Remapping native DS4 preserves trigger and special",()=>{
             var m=ButtonRemapping.Identity.With(PadButton.FaceSouth,PadButton.FaceWest);var p=new byte[63];p[5]=0xcc;p[6]=3;p[7]=123;
-            m.WriteNative("dualshock-4-v2",p,new ButtonSample(true,PadButton.FaceSouth,ButtonRemapping.Eligible));
+            m.WriteNative("dualshock-4-v2",p,new ButtonSample(true,PadButton.FaceSouth|PadButton.LeftStick|PadButton.RightStick,ButtonRemapping.Eligible),new TriggerSample(true,123,100));
             if(p[4]!=24||p[5]!=0xcc||p[6]!=3||p[7]!=123)throw new Exception("Native mapping mismatch");
         });
         Test("Disable preserves other buttons",()=>{var m=ButtonRemapping.Identity.With(PadButton.FaceSouth,PadButton.None);if(m.Apply(PadButton.FaceSouth|PadButton.FaceWest)!=PadButton.FaceWest)throw new Exception("Disable mismatch");});
         Test("Swap is simultaneous",()=>{var m=ButtonRemapping.Identity.Swap(PadButton.FaceSouth,PadButton.FaceWest);if(m.Apply(PadButton.FaceSouth)!=PadButton.FaceWest||m.Apply(PadButton.FaceWest)!=PadButton.FaceSouth||m.Apply(PadButton.FaceSouth|PadButton.FaceWest)!=(PadButton.FaceSouth|PadButton.FaceWest))throw new Exception("Swap mismatch");});
-        Test("Disable native DS4",()=>{var m=ButtonRemapping.Identity.With(PadButton.FaceSouth,PadButton.None);var p=new byte[63];p[5]=0xcc;m.WriteNative("dualshock-4-v2",p,new ButtonSample(true,PadButton.FaceSouth,ButtonRemapping.Eligible));if(p[4]!=8||p[5]!=0xcc)throw new Exception("Native disable mismatch");});
+        Test("Disable native DS4",()=>{var m=ButtonRemapping.Identity.With(PadButton.FaceSouth,PadButton.None);var p=new byte[63];p[5]=0xcc;m.WriteNative("dualshock-4-v2",p,new ButtonSample(true,PadButton.FaceSouth|PadButton.LeftStick|PadButton.RightStick,ButtonRemapping.Eligible),new TriggerSample(true,100,100));if(p[4]!=8||p[5]!=0xcc)throw new Exception("Native disable mismatch");});
+        Test("Trigger threshold",()=>{var m=ButtonRemapping.Identity.With(PadButton.LeftTrigger,PadButton.FaceSouth);var b=new ButtonSample(true,PadButton.LeftTrigger,ButtonRemapping.Eligible);if(m.Route(b,new TriggerSample(true,127,0)).Buttons!=PadButton.None||m.Route(b,new TriggerSample(true,128,0)).Buttons!=PadButton.FaceSouth)throw new Exception("Threshold");});
+        Test("Trigger swap pressure",()=>{var m=ButtonRemapping.Identity.Swap(PadButton.LeftTrigger,PadButton.RightTrigger);var r=m.Route(new ButtonSample(true,PadButton.None,ButtonRemapping.Eligible),new TriggerSample(true,30,200));if(r.Left!=200||r.Right!=30)throw new Exception("Pressure");});
+        Test("Digital to trigger",()=>{var m=ButtonRemapping.Identity.With(PadButton.FaceSouth,PadButton.RightTrigger);if(m.Route(new ButtonSample(true,PadButton.FaceSouth,ButtonRemapping.Eligible),new TriggerSample(true,0,20)).Right!=255)throw new Exception("Digital pressure");});
+        Test("Stick click mapping",()=>{var m=ButtonRemapping.Identity.With(PadButton.LeftStick,PadButton.FaceSouth);if(m.Apply(PadButton.LeftStick)!=PadButton.FaceSouth)throw new Exception("Stick click");});
         Test("XInput signed axes",()=>{
             var r=new byte[12];
             BinaryPrimitives.WriteInt16LittleEndian(r.AsSpan(4),short.MinValue);

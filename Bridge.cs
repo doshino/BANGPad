@@ -353,7 +353,7 @@ public sealed class Bridge
                         bool rightChanged = triggers.Available && processedTriggers.Right != triggers.Right;
                         bool triggerChanged = leftChanged || rightChanged;
                         var mapping = Remapping;
-                        if (activeProfile == profile) { if (triggerChanged) TriggerTuning.WriteNative(profile, payload, processedTriggers.Left, processedTriggers.Right, leftChanged, rightChanged); mapping.WriteNative(profile, payload, buttons); virtualPad.Submit(payload); }
+                        if (activeProfile == profile) { if (triggerChanged) TriggerTuning.WriteNative(profile, payload, processedTriggers.Left, processedTriggers.Right, leftChanged, rightChanged); mapping.WriteNative(profile, payload, buttons, processedTriggers); virtualPad.Submit(payload); }
                         else {
                             var target = UniversalOutputEncoder.Length(activeProfile) switch {
                                 18 => convertedXbox, 48 => convertedDS3, 17 => convertedModernXbox,
@@ -361,7 +361,7 @@ public sealed class Bridge
                             };
                             var state = UniversalOutputEncoder.Decode(adapter, report, payload, new ControllerState(left.x,left.y,right.x,right.y));
                             if (triggerChanged) state = state with { LT=processedTriggers.Left, RT=processedTriggers.Right, Keys=rightChanged ? TriggerTuning.UpdateClick(leftChanged ? TriggerTuning.UpdateClick(state.Keys,4,processedTriggers.Left) : state.Keys,8,processedTriggers.Right) : TriggerTuning.UpdateClick(state.Keys,4,processedTriggers.Left) };
-                            state = mapping.Apply(state, buttons);
+                            state = mapping.Apply(state, buttons, processedTriggers);
                             UniversalOutputEncoder.Encode(state,activeProfile,target);
                             virtualPad.Submit(target);
                         }

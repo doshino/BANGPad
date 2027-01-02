@@ -28,8 +28,8 @@ public sealed class ButtonMappingPage : ContentControl, IDisposable
     readonly Dictionary<PadButton,Shape> shapes=new();
     readonly Dictionary<PadButton,string> names=new();
     readonly List<(Ellipse Dot,double X,double Y)> sticks=new();
-    readonly ProgressBar[] axes=new ProgressBar[6];
-    readonly TextBlock[] values=new TextBlock[6];
+    readonly ProgressBar[] axes=new ProgressBar[8];
+    readonly TextBlock[] values=new TextBlock[8];
     ControllerArtwork? artwork;
     string currentModel="\0";
     Bridge? previousBridge;
@@ -72,10 +72,11 @@ public sealed class ButtonMappingPage : ContentControl, IDisposable
         right.Children.Add(Label("BUTTON TEST",13,text));right.Children.Add(tiles);
         outputStatus=Label("",12,cyan);outputStatus.TextWrapping=TextWrapping.Wrap;outputStatus.Margin=new Thickness(3,8,3,0);right.Children.Add(outputStatus);
         var heading=Label("AXIS VALUES",13,text);heading.Margin=new Thickness(0,14,0,8);right.Children.Add(heading);
-        string[] labels={"LX","LY","RX","RY","LT / L2","RT / R2"};
-        for(int i=0;i<6;i++){
-            var row=new Grid{Margin=new Thickness(0,3,0,3)};row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(55)});row.ColumnDefinitions.Add(new ColumnDefinition());row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(55)});
-            row.Children.Add(Label(labels[i],12,muted));axes[i]=new ProgressBar{Minimum=i<4?-1:0,Maximum=1,Height=7,Foreground=i<4?cyan:amber,Background=control,BorderThickness=new Thickness(0),VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(axes[i],1);row.Children.Add(axes[i]);values[i]=Label("0.00",12,text);values[i].TextAlignment=TextAlignment.Right;Grid.SetColumn(values[i],2);row.Children.Add(values[i]);right.Children.Add(row);
+        string[] labels={"LX","LY","RX","RY","L2 input","R2 input","L2 output","R2 output"};
+        for(int i=0;i<8;i++){
+            if(i==4||i==6){var section=Label(i==4?"PHYSICAL TRIGGERS":"MAPPED OUTPUT (PREVIEW)",12,muted);section.Margin=new Thickness(0,10,0,4);right.Children.Add(section);}
+            var row=new Grid{Margin=new Thickness(0,3,0,3)};row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(76)});row.ColumnDefinitions.Add(new ColumnDefinition());row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(55)});
+            row.Children.Add(Label(labels[i],12,muted));axes[i]=new ProgressBar{Minimum=i<4?-1:0,Maximum=1,Height=7,Foreground=i<4||i>=6?cyan:amber,Background=control,BorderThickness=new Thickness(0),VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(axes[i],1);row.Children.Add(axes[i]);values[i]=Label("0.00",12,text);values[i].TextAlignment=TextAlignment.Right;Grid.SetColumn(values[i],2);row.Children.Add(values[i]);right.Children.Add(row);
         }
         timer.Tick+=Tick;Refresh();timer.Start();
     }
@@ -108,6 +109,10 @@ public sealed class ButtonMappingPage : ContentControl, IDisposable
         header.Children.Add(Label("Select target button",23,text));
         header.Children.Add(Label("Click a button on the controller. Closing applies your selection.",12,muted));
         var summary=Label("",18,text);header.Children.Add(summary);
+        var thresholdLabel=Label("Activation threshold",12,muted);header.Children.Add(thresholdLabel);
+        var threshold=new Slider{Minimum=1,Maximum=100,TickFrequency=1,IsSnapToTickEnabled=true,Value=bridge.Remapping.Threshold};header.Children.Add(threshold);
+        threshold.ValueChanged+=(s,e)=>thresholdLabel.Text=$"Activation threshold: {threshold.Value:0}%";
+        bool IsTrigger(PadButton b)=>b==PadButton.LeftTrigger||b==PadButton.RightTrigger;
         var footer=new StackPanel();DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);
         var choices=new WrapPanel();footer.Children.Add(choices);
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};footer.Children.Add(buttons);
@@ -115,7 +120,7 @@ public sealed class ButtonMappingPage : ContentControl, IDisposable
         var localShapes=new Dictionary<PadButton,Shape>();var localSticks=new List<(Ellipse Dot,double X,double Y)>();
         var choiceButtons=new Dictionary<PadButton,Button>();
         ControllerArtwork? art=null;
-        void Paint(){summary.Text=names[source]+(swap?" ↔ ":" → ")+NameOf(target);foreach(var kv in localShapes){if(art!=null&&art.Original.TryGetValue(kv.Key,out var original)){kv.Value.Fill=kv.Key==target?accent:original.Fill;kv.Value.Stroke=kv.Key==target?accent:original.Stroke;kv.Value.Opacity=ButtonRemapping.CanMap(kv.Key)&&(supported&kv.Key)!=0?1:.45;}}foreach(var kv in choiceButtons){kv.Value.BorderBrush=kv.Key==target?accent:border;kv.Value.Foreground=kv.Key==target?accent:text;}}
+        void Paint(){threshold.Visibility=thresholdLabel.Visibility=(IsTrigger(source)&&!IsTrigger(target)||swap&&IsTrigger(target)&&!IsTrigger(source))?Visibility.Visible:Visibility.Collapsed;thresholdLabel.Text=$"Activation threshold: {threshold.Value:0}%";summary.Text=names[source]+(swap?" ↔ ":" → ")+NameOf(target);foreach(var kv in localShapes){if(art!=null&&art.Original.TryGetValue(kv.Key,out var original)){kv.Value.Fill=kv.Key==target?accent:original.Fill;kv.Value.Stroke=kv.Key==target?accent:original.Stroke;kv.Value.Opacity=ButtonRemapping.CanMap(kv.Key)&&(supported&kv.Key)!=0?1:.45;}}foreach(var kv in choiceButtons){kv.Value.BorderBrush=kv.Key==target?accent:border;kv.Value.Foreground=kv.Key==target?accent:text;}}
         void Choose(PadButton key){if(ButtonRemapping.CanMap(key)&&(supported&key)!=0){target=key;Paint();}}
         Button Make(string label){return new Button{Content=label,Background=control,Foreground=text,BorderBrush=border,Padding=new Thickness(12,7,12,7),Margin=new Thickness(3)};}
         art=new ControllerArtwork(canvas,text,muted,panel,control,cyan,localShapes,localSticks,Choose);
@@ -126,7 +131,7 @@ public sealed class ButtonMappingPage : ContentControl, IDisposable
         if(hasArt)root.Children.Add(new Viewbox{Child=canvas,Stretch=Stretch.Uniform,Margin=new Thickness(0,10,0,10)});else root.Children.Add(Label("Choose a target below",16,muted));
         win.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape){cancel=true;e.Handled=true;win.Close();}};
         Paint();win.ShowDialog();
-        if(!cancel&&ReferenceEquals(getBridge(),bridge)&&bridge.PhysicalConnected&&(bridge.Latest.Buttons.Supported&source)!=0&&(bridge.Latest.Buttons.Supported&target)!=0)bridge.Remapping=swap?(source==target?bridge.Remapping:bridge.Remapping.Swap(source,target)):bridge.Remapping.With(source,target);
+        if(!cancel&&ReferenceEquals(getBridge(),bridge)&&bridge.PhysicalConnected&&(bridge.Latest.Buttons.Supported&source)!=0&&(bridge.Latest.Buttons.Supported&target)!=0)bridge.Remapping=(swap?(source==target?bridge.Remapping:bridge.Remapping.Swap(source,target)):bridge.Remapping.With(source,target)).WithThreshold((int)threshold.Value);
         RefreshMapping();UpdateButtons(lastButtons);
     }
     void Build(string model){
@@ -142,7 +147,7 @@ public sealed class ButtonMappingPage : ContentControl, IDisposable
     }
     void UpdateButtons(ButtonSample sample){
         var bridge=getBridge();var map=bridge.Remapping;
-        var output=map.Apply(sample.Pressed);
+        var output=map.Route(sample,bridge.Latest.ProcessedTriggers).Buttons;
         if((output&(PadButton.DPadUp|PadButton.DPadDown))==(PadButton.DPadUp|PadButton.DPadDown))output&=~(PadButton.DPadUp|PadButton.DPadDown);
         if((output&(PadButton.DPadLeft|PadButton.DPadRight))==(PadButton.DPadLeft|PadButton.DPadRight))output&=~(PadButton.DPadLeft|PadButton.DPadRight);
         var activeMappings=new List<string>();
@@ -167,10 +172,22 @@ public sealed class ButtonMappingPage : ContentControl, IDisposable
     void Refresh(){RefreshPicker();var bridge=getBridge();bool connected=bridge.PhysicalConnected;string model=connected?getModel():"";if(model!=currentModel||!ReferenceEquals(previousBridge,bridge)){currentModel=model;previousBridge=bridge;Build(model);modelTitle.Text=connected?model:"No controller";}
         var s=connected?bridge.Latest:default;var old=lastButtons;lastButtons=s.Buttons;if(!lastButtons.Available||(lastButtons.Supported&selected)==0)selected=PadButton.None;if(old.Available!=lastButtons.Available||old.Supported!=lastButtons.Supported||selected==PadButton.None)RefreshMapping();
         status.Text=!connected?"Waiting for controller":lastButtons.Available?"Physical input · Live":"Button monitoring unavailable for this adapter";UpdateButtons(lastButtons);
-        double[] a={s.X,s.Y,s.RX,s.RY,s.Triggers.LeftOutput,s.Triggers.RightOutput};for(int i=0;i<6;i++){double v=double.IsFinite(a[i])?Math.Clamp(a[i],i<4?-1:0,1):0;axes[i].Value=v;values[i].Text=i>=4&&!s.Triggers.Available?"—":v.ToString("0.00");}
+        var map=bridge.Remapping;
+        var routed=map.Route(s.Buttons,s.ProcessedTriggers);
+        bool outputAvailable=connected&&s.Buttons.Available;
+        double left=map.IsIdentity?s.ProcessedTriggers.LeftOutput:routed.Left/255.0;
+        double right=map.IsIdentity?s.ProcessedTriggers.RightOutput:routed.Right/255.0;
+        double[] a={s.X,s.Y,s.RX,s.RY,s.Triggers.LeftOutput,s.Triggers.RightOutput,left,right};
+        for(int i=0;i<8;i++){
+            bool available=i<4?connected:i<6?connected&&s.Triggers.Available:outputAvailable&&(s.Triggers.Available||!map.IsIdentity);
+            double v=available&&double.IsFinite(a[i])?Math.Clamp(a[i],i<4?-1:0,1):0;
+            axes[i].Value=v;values[i].Text=!available?"—":i>=4?v.ToString("P0"):v.ToString("0.00");
+        }
         artwork?.MoveSticks(a[0],a[1],a[2],a[3]);
         if(s.Triggers.Available){PaintTrigger(PadButton.LeftTrigger,s.Triggers.LeftOutput);PaintTrigger(PadButton.RightTrigger,s.Triggers.RightOutput);}
+        if(outputAvailable&&!map.IsIdentity){PaintMappedTrigger(PadButton.LeftTrigger,left);PaintMappedTrigger(PadButton.RightTrigger,right);}
     }
     void PaintTrigger(PadButton key,double value){if(!shapes.TryGetValue(key,out var shape)||!double.IsFinite(value)||value<=0)return;shape.Fill=new SolidColorBrush(Color.FromArgb((byte)(Math.Clamp(value,0,1)*255),235,174,65));shape.Stroke=amber;}
+    void PaintMappedTrigger(PadButton key,double value){if(!shapes.TryGetValue(key,out var shape)||value<=0)return;shape.Stroke=cyan;if((lastButtons.Pressed&key)==0)shape.Fill=new SolidColorBrush(Color.FromArgb((byte)(Math.Clamp(value,0,1)*255),38,190,215));}
     public void Dispose(){timer.Stop();timer.Tick-=Tick;}
 }
