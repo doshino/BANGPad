@@ -110,7 +110,7 @@ public sealed class BindActivationRuntime
         if(!sample.Available || (sample.Supported & c.Button)!=c.Button)
         { Configure(c,engine); return 0; }
         bool down=(sample.Pressed & c.Button)==c.Button;
-        if(!initialized){initialized=true;previous=down;return 0;}
+        if(!initialized){if(!down){initialized=true;previous=false;}return 0;}
         bool press=down&&!previous, release=!down&&previous; previous=down;
         if(c.Mode==BindActivationMode.WhileHeld && release || c.Mode==BindActivationMode.Toggle && press && running)
         {running=false;remaining=0;engine.Cancel();return 0;}

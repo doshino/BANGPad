@@ -410,9 +410,9 @@ public sealed class Bridge
                                 else if(request.Sequence is {} sequence) bindEngine.Start(sequence,nowMs);
                             }
                         }
-                        var overlay = activationRuntime.Advance(buttons,nowMs,bindEngine);
-                        overlay |= gameRuntime.Advance(buttons,nowMs);
-                        var analog = gameRuntime.Analog == default ? bindEngine.Analog : gameRuntime.Analog;
+                        bool canBind = VirtualRequested && (activeProfile!=profile || BindDigitalOutput.NativeSupported(profile));
+                        var overlay = canBind ? activationRuntime.Advance(buttons,nowMs,bindEngine) | gameRuntime.Advance(buttons,nowMs) : PadButton.None;
+                        var analog = !canBind ? default(BindAnalog) : gameRuntime.Analog == default ? bindEngine.Analog : gameRuntime.Analog;
                         var definitions=Volatile.Read(ref library);
                         if(!ReferenceEquals(loadedLibrary,definitions))
                         {
@@ -420,7 +420,7 @@ public sealed class Bridge
                             foreach(var definition in definitions) if(definition.Enabled) list.Add(new SavedRuntime(definition));
                             runtimes=list.ToArray(); loadedLibrary=definitions;
                         }
-                        if(VirtualRequested && (activeProfile!=profile || BindDigitalOutput.NativeSupported(profile)))
+                        if(canBind)
                         foreach(var runtime in runtimes)
                         {
                             overlay |= runtime.Activation.Advance(buttons,nowMs,runtime.Engine) | runtime.Game.Advance(buttons,nowMs);
