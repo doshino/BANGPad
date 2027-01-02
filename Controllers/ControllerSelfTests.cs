@@ -561,6 +561,10 @@ public static class ControllerSelfTests
             var saved=a.Tunings; a.Remapping=ButtonRemapping.Identity; a.SetTunings(saved);
             Check(a.Remapping.Destination(PadButton.FaceSouth)==PadButton.None && a.Remapping.Threshold==80 && b.Remapping.IsIdentity);
         });
+        Test("Bind overlay preserves physical buttons and pressure",()=>{var s=new UniversalControllerState(default,40,4,1,123,0);var r=BindDigitalOutput.Apply(s,PadButton.LeftBumper);Check(r.HatFace==40 && r.Keys==5 && r.LT==123 && r.Special==1);});
+        Test("Bind overlay cancels opposite directions",()=>{var s=new UniversalControllerState(default,2,0,0,0,0);Check(BindDigitalOutput.Apply(s,PadButton.DPadLeft).HatFace==8);});
+        Test("Bind overlay native Sony preserves pressure",()=>{var p=new byte[63];p[4]=40;p[5]=4;p[7]=123;BindDigitalOutput.WriteNative("dualshock-4-v2",p,PadButton.LeftBumper);Check(p[4]==40&&p[5]==5&&p[7]==123);});
+        Test("Bind overlay idle unchanged",()=>{var s=new UniversalControllerState(default,40,4,1,123,0);Check(BindDigitalOutput.Apply(s,0)==s);});
         Test("Bind engine starts idle",()=>{var e=new BindEngine();Check(!e.Active && e.Advance(0)==PadButton.None);});
         Test("Bind timed press and release",()=>{var e=new BindEngine();e.Start(new BindSequence(100,new BindStep(10,PadButton.FaceSouth,0),new BindStep(50,0,PadButton.FaceSouth)),1000);Check(e.Advance(1009)==0 && e.Advance(1010)==PadButton.FaceSouth && e.Advance(1049)==PadButton.FaceSouth && e.Advance(1050)==0);});
         Test("Bind simultaneous buttons",()=>{var e=new BindEngine();var b=PadButton.FaceSouth|PadButton.LeftBumper;e.Start(new BindSequence(100,new BindStep(0,b,0)),0);Check(e.Advance(0)==b);});

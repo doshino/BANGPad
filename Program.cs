@@ -237,7 +237,7 @@ public class MainWindow : Window
         var panel=new StackPanel{Margin=new Thickness(24)};
         var hero=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};hero.Children.Add(AppTheme.Logo(88));
         var title=Text("BANGPad",30,AccentColor,true);title.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(title);
-        var version=Text("0.4.0 Alpha 6.1 HF1",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
+        var version=Text("0.4.0 Alpha 6.3",13,MutedColor);version.HorizontalAlignment=HorizontalAlignment.Center;hero.Children.Add(version);panel.Children.Add(hero);
         var info=new StackPanel();info.Children.Add(Text("Precision without compromise",19,TextColor,true));info.Children.Add(new TextBlock{Text="Controller customization, directional deadzones, calibration, response curves and virtual output.",Foreground=MutedColor,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,12)});info.Children.Add(Text("Developed by Doshino  •  HIDMaestro & HidHide",13,MutedColor));
         panel.Children.Add(new Border{Child=info,Background=RGB("#191919"),BorderBrush=RGB("#383838"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(18),Margin=new Thickness(0,18,0,12)});
         var links=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};links.Children.Add(AppTheme.ActionButton("↗  GitHub",()=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/Doshino/BANGPad"){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(ex.Message);}}));links.Children.Add(AppTheme.ActionButton("♧  Community / Discord",OpenCommunity));panel.Children.Add(links);ShowAux("About BANGPad",panel,620,490);
@@ -265,6 +265,7 @@ public class MainWindow : Window
         SetTuningContent(embeddedTriggers, -1);
     }
     void OpenButtonMapping() { var panel = new ButtonMappingPage(() => bridge, () => physicalModel, TextColor, MutedColor, AccentColor, PanelColor, BorderColor, ControlColor, () => sessions.Sessions.Where(s => s.Bridge.PhysicalConnected).Take(4).Select(s => (s.Path, ControllerRegistry.Resolve(s.Path).Model, s == sessions.Selected)).ToArray(), SelectSession, () => !starting && !stopping && !closingApp, RefreshProfileStatus, HistoryStep); ShowPage(panel, panel.Dispose); }
+    void OpenBindStudio() { var page = new BindStudioPage(TextColor, MutedColor, AccentColor, PanelColor, BorderColor, ControlColor, SelectedColor, () => sessions.Sessions.Where(s => s.Bridge.PhysicalConnected).Take(4).Select(s => (s.Path, ControllerRegistry.Resolve(s.Path).Model, s == sessions.Selected)).ToArray(), SelectSession, () => !starting && !stopping && !closingApp, () => bridge); ShowPage(page, page.Dispose); }
     void ShowDashboard() { LeavePage(); pageHost.Content = dashboard; }
     void LeavePage() { CloseTuning(); var close = leavePage; leavePage = null; close?.Invoke(); pageHost.Content = null; if (stickTuning != null) SetTuningContent(stickScroll, 0); }
     void ShowPage(UIElement page, Action? cleanup = null) { LeavePage(); pageHost.Content = page; leavePage = cleanup; SetMenu(false); }
@@ -452,7 +453,7 @@ public class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "BANGPad - 0.4.0 Alpha 6.1 HF1";
+        Title = "BANGPad - 0.4.0 Alpha 6.3";
         UseDarkCaption(this);
         Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/BANGPad.png"));
 
@@ -916,7 +917,7 @@ public class MainWindow : Window
         // FOOTER: metrics and calibration left, profile right, version below.
         var footer = new DockPanel { Margin = new Thickness(4,8,4,0) };
         DockPanel.SetDock(footer,Dock.Bottom); root.Children.Add(footer);
-        var version = Text("0.4.0 ALPHA 6.1 HF1",11,MutedColor);
+        var version = Text("0.4.0 ALPHA 6.3",11,MutedColor);
         version.HorizontalAlignment = HorizontalAlignment.Right;
         DockPanel.SetDock(version,Dock.Bottom); footer.Children.Add(version);
         var footerRight = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right };
@@ -983,6 +984,7 @@ public class MainWindow : Window
         Nav("⌂   Dashboard",ShowDashboard); Nav("▤   Presets / Profiles",LoadProfile);
         Nav("◇   Controller", OpenControllers);
         Nav("▦   Button Mapping", OpenButtonMapping);
+        Nav("⚡   Bind Studio", OpenBindStudio);
         Nav("◎   Calibration",OpenCalibration); Nav("∿   Performance",OpenPerformance); Nav("⚙   Settings",OpenSettings); Nav("♧   Community",OpenCommunity); Nav("ⓘ   About",OpenAbout);
         PreviewKeyDown += (_,e)=>{if(menuOpen && e.Key==System.Windows.Input.Key.Escape){SetMenu(false);e.Handled=true;}};
 

@@ -10,6 +10,15 @@ namespace StickLab;
 public sealed class Bridge
 {
     public ButtonRemapping Remapping { get => pair.Mapping ?? ButtonRemapping.Identity; set => pair = pair with { Mapping = value.IsIdentity && value.Threshold==50 ? null : value }; }
+    sealed record BindRequest(BindSequence? Sequence);
+    BindRequest? bindRequest;
+    public bool QueueBindTest(BindSequence sequence)
+    {
+        if(!PhysicalConnected || !VirtualConnected || !VirtualRequested || SwitchingOutput)return false;
+        for(int i=0;i<sequence.Count;i++)if(((sequence[i].Press|sequence[i].Release)&~BindDigitalOutput.Supported)!=0)return false;
+        Interlocked.Exchange(ref bindRequest,new BindRequest(sequence));return true;
+    }
+    public void CancelBindTest()=>Interlocked.Exchange(ref bindRequest,new BindRequest(null));
     volatile StickPair pair = new(new Tuning(), new Tuning());
     public StickPair Tunings => pair;
     public void SetTunings(StickPair value) => pair = value;
@@ -152,6 +161,8 @@ public sealed class Bridge
     {
         var adapter = ControllerRegistry.Resolve(path);
         VirtualDevice? virtualPad = null;
+        var bindEngine = new BindEngine();
+        Interlocked.Exchange(ref bindRequest,null);
 
         PhysicalConnected = false;
         VirtualConnected = false;
@@ -166,6 +177,8 @@ public sealed class Bridge
 
         void StopVirtual()
         {
+            bindEngine.Cancel();
+            Interlocked.Exchange(ref bindRequest,null);
             var pad = virtualPad;
             virtualPad = null;
 
@@ -353,7 +366,11 @@ public sealed class Bridge
                         bool rightChanged = triggers.Available && processedTriggers.Right != triggers.Right;
                         bool triggerChanged = leftChanged || rightChanged;
                         var mapping = tuning.Mapping ?? ButtonRemapping.Identity;
-                        if (activeProfile == profile) { if (triggerChanged) TriggerTuning.WriteNative(profile, payload, processedTriggers.Left, processedTriggers.Right, leftChanged, rightChanged); mapping.WriteNative(profile, payload, buttons, processedTriggers); virtualPad.Submit(payload); }
+                        var request = Interlocked.Exchange(ref bindRequest,null);
+                        long nowMs = (long)Stopwatch.GetElapsedTime(0,arrival).TotalMilliseconds;
+                        if(request != null) { if(request.Sequence is {} sequence && VirtualRequested && (activeProfile!=profile || BindDigitalOutput.NativeSupported(profile))) bindEngine.Start(sequence,nowMs); else bindEngine.Cancel(); }
+                        var overlay = bindEngine.Advance(nowMs);
+                        if (activeProfile == profile) { if (triggerChanged) TriggerTuning.WriteNative(profile, payload, processedTriggers.Left, processedTriggers.Right, leftChanged, rightChanged); mapping.WriteNative(profile, payload, buttons, processedTriggers); BindDigitalOutput.WriteNative(profile,payload,overlay); virtualPad.Submit(payload); }
                         else {
                             var target = UniversalOutputEncoder.Length(activeProfile) switch {
                                 18 => convertedXbox, 48 => convertedDS3, 17 => convertedModernXbox,
@@ -362,6 +379,7 @@ public sealed class Bridge
                             var state = UniversalOutputEncoder.Decode(adapter, report, payload, new ControllerState(left.x,left.y,right.x,right.y));
                             if (triggerChanged) state = state with { LT=processedTriggers.Left, RT=processedTriggers.Right, Keys=rightChanged ? TriggerTuning.UpdateClick(leftChanged ? TriggerTuning.UpdateClick(state.Keys,4,processedTriggers.Left) : state.Keys,8,processedTriggers.Right) : TriggerTuning.UpdateClick(state.Keys,4,processedTriggers.Left) };
                             state = mapping.Apply(state, buttons, processedTriggers);
+                            state = BindDigitalOutput.Apply(state,overlay);
                             UniversalOutputEncoder.Encode(state,activeProfile,target);
                             virtualPad.Submit(target);
                         }
