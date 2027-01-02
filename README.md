@@ -4,17 +4,37 @@
 
 <h1 align="center">BANGPad</h1>
 
+<p align="center"><strong>Precision without compromise.</strong></p>
 <p align="center">Advanced controller customization and low-latency virtual controller software for Windows.</p>
 
-<p align="center">
-  <a href="https://github.com/doshino/BANGPad/releases/download/v0.3.0-beta/BANGPad-v0.3.0-beta-win-x64.zip"><img src="https://img.shields.io/badge/DOWNLOAD-BANGPad%20Beta%200.3.0-FF3333?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Download BANGPad 0.3.0 Beta"></a>
-</p>
+<p align="center"><a href="#download--040-beta">Download</a> · <a href="#features">Features</a> · <a href="#screenshots">Gallery</a> · <a href="#supported-controllers">Compatibility</a> · <a href="#building-from-source">Build</a> · <a href="https://discord.gg/My2Dyr3SbV">Discord</a></p>
 
 <p align="center">
+  <a href="https://github.com/Doshino/BANGPad/releases"><img src="https://img.shields.io/badge/version-0.4.0%20Beta-C62828" alt="Version"></a>
+  <img src="https://img.shields.io/github/downloads/Doshino/BANGPad/total" alt="Downloads">
   <img src="https://img.shields.io/badge/platform-Windows%20x64-blue" alt="Windows x64">
   <img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10">
   <a href="https://discord.gg/My2Dyr3SbV"><img src="https://img.shields.io/badge/Discord-Community-5865F2?logo=discord&amp;logoColor=white" alt="Discord community"></a>
 </p>
+
+## Download — 0.4.0 Beta
+
+[![Installer](https://img.shields.io/badge/Download-Installer-C62828?style=for-the-badge)](https://github.com/Doshino/BANGPad/releases/download/v0.4.0-beta/BANGPad-Setup-0.4.0-Beta.exe)
+[![Portable](https://img.shields.io/badge/Download-Portable-333333?style=for-the-badge)](https://github.com/Doshino/BANGPad/releases/download/v0.4.0-beta/BANGPad-Portable-0.4.0-Beta.zip)
+
+| Installer | Portable |
+|---|---|
+| Run the setup executable | Extract the entire ZIP and run `BANGPad.exe` |
+| Settings in `%LOCALAPPDATA%/BANGPad` | Settings in the local `Data` folder |
+| Windows shortcuts and uninstaller | No application installation required |
+
+Both editions include the .NET 10 runtime. Windows x64 and administrator permissions are required. HIDMaestro and HidHide are needed for virtual output and physical device hiding; optional PS3 drivers depend on the device. First Launch Setup guides dependency installation and personalization.
+
+Keep `portable.flag` beside the portable executable and preserve `Data` when moving or updating it. Do not run both editions simultaneously. The installer is unsigned and Windows may display a warning.
+
+[Release notes and SHA-256 checksums](https://github.com/Doshino/BANGPad/releases/tag/v0.4.0-beta). Automatic update checking is planned for a future release.
+
+<p align="center"><img src="docs/images/dashboard.png" width="100%" alt="BANGPad 0.4.0 Beta — Crimson dashboard"></p>
 
 ## Overview
 
@@ -33,13 +53,22 @@ using HIDMaestro.
 A modular controller adapter architecture separates device-specific
 report handling from calibration and deadzone processing.
 
-## What's new in 0.3.0
+## What's new in 0.4.0 Beta
+
+- First Launch Setup with driver detection and guided personalization.
+- Button Mapping and Bind Studio.
+- Windows installer and self-contained portable distribution.
+- Independent portable settings, profiles and calibration storage.
+- Unified release builder with SHA-256 checksums.
+- 142/142 self-tests and 22/22 portable functional checks passed locally.
+
+## Highlights from 0.3.0
 
 - Integrated dashboard, collapsible navigation and unified Start/Stop controls.
 - Shape Studio: custom outer boundaries with eight directional radii, draggable handles, symmetric editing and five presets.
 - Redesigned profiles with search, favorites, presets, quick switching and undo/redo.
 - Controller management with automatic connection, reconnection and remembered device preferences.
-- Application settings for startup, tray behavior, visualization and update checks.
+- Application settings for startup, tray behavior, visualization and update preferences.
 - Eight built-in color themes, custom HEX/RGB accent picker, Dark/Light modes and interface scaling.
 - Dynamic logo recoloring that retains the original texture and transparency.
 - Redesigned analytics, settings and numeric controls.
@@ -47,6 +76,20 @@ report handling from calibration and deadzone processing.
 See [CHANGELOG.md](CHANGELOG.md) for details.
 
 ## Features
+
+| Input customization | Controller management |
+|---|---|
+| Directional deadzones and custom shapes | Physical and virtual controller selection |
+| Independent stick calibration and response curves | Profiles, presets and JSON import/export |
+| Trigger tuning and stick clean-up controls | Button Mapping and offline-training Bind Studio |
+| Live input visualization | Performance history and CSV export |
+
+### Button Mapping & Bind Studio
+
+- Map, swap, disable and restore supported buttons, with undo/redo and live input preview.
+- Configure presets and custom sequences for offline training. Follow the rules of any game or platform you use.
+- Virtual output is required for mapped output.
+
 
 ### Precision Tuning
 
@@ -154,49 +197,93 @@ See [CHANGELOG.md](CHANGELOG.md) for details.
 
 ## Screenshots
 
-Captured on 0.3.0 Alpha 6 HF1, the final development build preceding the beta.
+Actual BANGPad 0.4.0 Beta interface captures. Select an image to view it at full size.
 
-### Dashboard — Crimson Dark
+<details>
+<summary><strong>Interface & controllers</strong></summary>
 
-![Dashboard — Crimson Dark](docs/images/dashboard.png)
+<p align="center">
+  <a href="docs/images/dashboard-light.png"><img src="docs/images/dashboard-light.png" width="48%" alt="Light mode"></a>
+  <a href="docs/images/controllers.png"><img src="docs/images/controllers.png" width="48%" alt="Controller management"></a>
+</p>
 
-### Dashboard — Light mode
+Light mode · Controller management
 
-![Dashboard — Light mode](docs/images/dashboard-light.png)
+<p align="center">
+  <a href="docs/images/profiles.png"><img src="docs/images/profiles.png" width="48%" alt="Profiles & Presets"></a>
+  <a href="docs/images/virtual-output.png"><img src="docs/images/virtual-output.png" width="48%" alt="Virtual DualSense output"></a>
+</p>
 
-### Shape Studio
+Profiles & Presets · Virtual DualSense output
 
-![Shape Studio](docs/images/custom-shape.png)
+</details>
 
-### Response curve
+<details>
+<summary><strong>Precision tools</strong></summary>
 
-![Response curve](docs/images/response-curve.png)
+<p align="center">
+  <a href="docs/images/precision-tuning.png"><img src="docs/images/precision-tuning.png" width="48%" alt="Precision Tuning"></a>
+  <a href="docs/images/custom-shape.png"><img src="docs/images/custom-shape.png" width="48%" alt="Shape Studio"></a>
+</p>
 
-### Calibration
+Precision Tuning · Shape Studio
 
-![Calibration](docs/images/calibration.png)
+<p align="center">
+  <a href="docs/images/response-curve.png"><img src="docs/images/response-curve.png" width="48%" alt="Response Curve"></a>
+  <a href="docs/images/calibration.png"><img src="docs/images/calibration.png" width="48%" alt="Analog Stick Calibration"></a>
+</p>
 
-### Profiles & Presets
+Response Curve · Analog Stick Calibration
 
-![Profiles & Presets](docs/images/profiles.png)
+</details>
 
-### Controller management
+<details>
+<summary><strong>Mapping & analytics</strong></summary>
 
-![Controller management](docs/images/controllers.png)
+<p align="center">
+  <a href="docs/images/button-mapping.png"><img src="docs/images/button-mapping.png" width="48%" alt="Button Mapping"></a>
+  <a href="docs/images/bind-studio.png"><img src="docs/images/bind-studio.png" width="48%" alt="Bind Studio"></a>
+</p>
 
-### General settings
+Button Mapping · Bind Studio
 
-![General settings](docs/images/settings.png)
+<p align="center">
+  <a href="docs/images/performance.png"><img src="docs/images/performance.png" width="48%" alt="Performance Analytics"></a>
+</p>
 
-### Appearance settings
+Performance Analytics
 
-![Appearance settings](docs/images/appearance.png)
+</details>
 
-### Performance analytics
+<details>
+<summary><strong>Personalization & setup</strong></summary>
 
-![Performance analytics](docs/images/performance.png)
+<p align="center">
+  <a href="docs/images/settings.png"><img src="docs/images/settings.png" width="48%" alt="General settings"></a>
+  <a href="docs/images/appearance.png"><img src="docs/images/appearance.png" width="48%" alt="Appearance"></a>
+</p>
+
+General settings · Appearance
+
+<p align="center">
+  <a href="docs/images/custom-color.png"><img src="docs/images/custom-color.png" width="48%" alt="Custom accent"></a>
+  <a href="docs/images/about.png"><img src="docs/images/about.png" width="48%" alt="About"></a>
+</p>
+
+Custom accent · About
+
+<p align="center">
+  <a href="docs/images/first-launch.png"><img src="docs/images/first-launch.png" width="48%" alt="First Launch Setup — Welcome"></a>
+</p>
+
+First Launch Setup — Welcome
+
+</details>
 
 ## Performance
+
+The 0.4.0 Beta screenshot shows a physical-only DualShock 4 V2 USB session: 250 Hz physical report rate, 2.66 µs current internal processing mean, 0.042 ms current interval jitter, and zero invalid reports or submission errors in the displayed session. This is a live observation, not a controlled benchmark or end-to-end latency measurement.
+
 
 The 0.3.0 Alpha 6 HF1 analytics screenshot illustrates physical-only input (virtual output off): 250 Hz, 0.55 µs internal processing mean, 0.021 ms interval jitter, 35,819 reports and zero invalid reports or submission errors. This is a rolling snapshot, not a controlled benchmark or end-to-end latency measurement.
 
@@ -442,7 +529,7 @@ require restarting the virtual controller.
 
 Existing profiles and calibration files are copied from `%LOCALAPPDATA%/StickLab X` on first use when the corresponding BANGPad file does not exist. Original files are retained.
 
-Profiles and calibration are stored separately:
+Profiles and calibration are stored separately (in the installed edition, as shown below; the portable edition uses its local `Data` directory):
 
 ```text
 %LOCALAPPDATA%/BANGPad/
@@ -467,7 +554,7 @@ profile exports.
 7. Enable calibration and use **Start circularity test** to compare physical and corrected input. Rotate slowly and finish the test when sampling is complete.
 
 Calibration is stored separately from tuning settings in
-`%LOCALAPPDATA%/BANGPad/calibration.json`. The global calibration toggle
+`%LOCALAPPDATA%/BANGPad/calibration.json` (Installer) or `Data/calibration.json` (Portable). The global calibration toggle
 can disable correction without deleting saved data. Calibration is not yet
 bound to an individual controller serial number.
 
@@ -505,7 +592,14 @@ BANGPad/
 │       ├── appearance.png
 │       ├── calibration.png
 │       ├── response-curve.png
-│       └── performance.png
+│       ├── performance.png
+│       ├── precision-tuning.png
+│       ├── button-mapping.png
+│       ├── bind-studio.png
+│       ├── virtual-output.png
+│       ├── custom-color.png
+│       ├── about.png
+│       └── first-launch.png
 ├── Assets/
 │   ├── BANGPad.png
 │   └── BANGPad.ico
@@ -559,6 +653,8 @@ BANGPad/
 - [x] Experimental DualSense / Edge and generic HID adapters
 - [x] Simulated controller report tests
 - [x] Integrated UI, custom shapes, profiles, controller management, settings and themes
+- [x] First Launch Setup, button mapping, installer and portable release
+- [ ] Automatic update checking
 - [ ] Broader physical validation and native Xbox detection
 - [ ] End-to-end latency validation
 - [ ] Force feedback forwarding
@@ -584,8 +680,11 @@ BANGPad/
 | Beta 0.1.0 | BANGPad rebranding, red and black theme, application icon, and settings migration |
 | Beta 0.2.0 | Bluetooth, XInput, experimental PS5 and generic HID support |
 | Beta 0.3.0 | Integrated UI, Shape Studio, advanced profiles, controller management, settings and themes |
+| Beta 0.4.0 | First Launch Setup, button mapping, bindings, installer and portable distribution |
 
 ## Development Status
+
+0.4.0 Beta Portable passed 22/22 local functional checks and 142/142 self-tests, including independent storage and generation of both release packages. Clean-machine and broader hardware validation remain outstanding.
 
 The 0.3.0 development build Alpha 6 passed 35/35 local functional checks; HF1 passed 12/12 additional checks with zero build warnings or errors. The portable beta passed 12/12 local functional checks, and the extracted release ZIP passed 8/8 checks. No new controlled timing benchmark was recorded.
 
@@ -648,3 +747,9 @@ Developed by [Doshino](https://github.com/doshino).
 ## Community
 
 Join the [BANGPad Discord server](https://discord.gg/My2Dyr3SbV) to share feedback, report controller compatibility issues, and discuss presets. When reporting an issue, include the BANGPad version, controller model, connection type, and reproduction steps.
+
+## Building release packages
+
+Install the .NET 10 SDK and Inno Setup 6 or 7 before building release packages. Start with Windows is unavailable in portable mode.
+
+Build both editions with `powershell -ExecutionPolicy Bypass -File .\Installer\Build-Release.ps1`.
