@@ -561,6 +561,14 @@ public static class ControllerSelfTests
             var saved=a.Tunings; a.Remapping=ButtonRemapping.Identity; a.SetTunings(saved);
             Check(a.Remapping.Destination(PadButton.FaceSouth)==PadButton.None && a.Remapping.Threshold==80 && b.Remapping.IsIdentity);
         });
+        Test("Bind engine starts idle",()=>{var e=new BindEngine();Check(!e.Active && e.Advance(0)==PadButton.None);});
+        Test("Bind timed press and release",()=>{var e=new BindEngine();e.Start(new BindSequence(100,new BindStep(10,PadButton.FaceSouth,0),new BindStep(50,0,PadButton.FaceSouth)),1000);Check(e.Advance(1009)==0 && e.Advance(1010)==PadButton.FaceSouth && e.Advance(1049)==PadButton.FaceSouth && e.Advance(1050)==0);});
+        Test("Bind simultaneous buttons",()=>{var e=new BindEngine();var b=PadButton.FaceSouth|PadButton.LeftBumper;e.Start(new BindSequence(100,new BindStep(0,b,0)),0);Check(e.Advance(0)==b);});
+        Test("Bind cancellation clears overlay",()=>{var e=new BindEngine();e.Start(new BindSequence(100,new BindStep(0,PadButton.FaceSouth,0)),0);e.Advance(0);e.Cancel();Check(!e.Active && e.Advance(1)==0);});
+        Test("Bind completion clears overlay",()=>{var e=new BindEngine();e.Start(new BindSequence(100,new BindStep(0,PadButton.FaceSouth,0)),0);Check(e.Advance(99)==PadButton.FaceSouth && e.Advance(100)==0 && !e.Active);});
+        Test("Bind runtime independence",()=>{var a=new BindEngine();var b=new BindEngine();a.Start(new BindSequence(100,new BindStep(0,PadButton.FaceSouth,0)),0);Check(a.Advance(0)==PadButton.FaceSouth && b.Advance(0)==0);});
+        Test("Bind invalid sequence rejected",()=>{bool rejected=false;try{new BindSequence(100,new BindStep(100,PadButton.FaceSouth,0));}catch(ArgumentException){rejected=true;}Check(rejected);});
+        Test("Bind definition immutable",()=>{var steps=new[]{new BindStep(0,PadButton.FaceSouth,0)};var s=new BindSequence(100,steps);steps[0]=new BindStep(0,PadButton.FaceWest,0);Check(s[0].Press==PadButton.FaceSouth);});
         lines.Add($"Result: {lines.Count-failed}/{lines.Count} passed");
         lines.Add("Synthetic reports only; no physical HID, HidHide or virtual driver validation.");
         File.WriteAllLines("self-test.log",lines);

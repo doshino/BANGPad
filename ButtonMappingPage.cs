@@ -47,13 +47,12 @@ public sealed class ButtonMappingPage : ContentControl, IDisposable
     public ButtonMappingPage(Func<Bridge> getBridge,Func<string> getModel,Brush text,Brush muted,Brush accent,Brush panel,Brush border,Brush control, Func<(string Path,string Model,bool Selected)[]> getControllers, Action<string> selectController, Func<bool> canSelect, Action mappingChanged, Action<bool> historyStep)
     {
         this.mappingChanged=mappingChanged;this.getControllers=getControllers;this.selectController=selectController;this.canSelect=canSelect;this.getBridge=getBridge;this.getModel=getModel;this.text=text;this.muted=muted;this.accent=accent;this.panel=panel;this.border=border;this.control=control;
-        var dock=new DockPanel{Margin=new Thickness(24)};Content=dock;
+        var dock=new DockPanel{Margin=new Thickness(16,8,16,8)};Content=dock;
         var root=new StackPanel();DockPanel.SetDock(root,Dock.Top);dock.Children.Add(root);
-        root.Children.Add(Label("Button Mapping",25,text));
-        status=Label("",13,muted);status.Margin=new Thickness(0,5,0,16);root.Children.Add(status);root.Children.Add(controllerPicker);controllerPicker.Margin=new Thickness(0,0,0,12);
-        root.Children.Add(Label("REMAP BUTTON",13,text));
-        mappingStatus=Label("Select a button",14,accent);mappingStatus.FontWeight=FontWeights.SemiBold; root.Children.Add(mappingStatus);
-        mappingStatus.Margin=new Thickness(0,6,0,10);
+        var header=new DockPanel{Margin=new Thickness(0,0,0,5)};root.Children.Add(header);
+        controllerPicker.Margin=new Thickness(8,0,0,0);DockPanel.SetDock(controllerPicker,Dock.Right);header.Children.Add(controllerPicker);
+        var titleStack=new StackPanel();header.Children.Add(titleStack);titleStack.Children.Add(Label("Button Mapping",23,text));status=Label("",12,muted);titleStack.Children.Add(status);
+        mappingStatus=Label("Select a button",14,accent);mappingStatus.FontWeight=FontWeights.SemiBold;root.Children.Add(mappingStatus);mappingStatus.Margin=new Thickness(0,2,0,5);
         var actions=new WrapPanel(); root.Children.Add(new Border{Background=panel,BorderBrush=border,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Padding=new Thickness(8,8,2,2),Margin=new Thickness(0,0,0,8),Child=actions});
         foreach(var item in new (Button Button,string Icon,string Label)[]{(applyMapping,"\uE8AB","Map button"),(swapMapping,"\uE8CB","Swap buttons"),(disableMapping,"\uE711","Disable button"),(resetMapping,"\uE777","Restore selected"),(resetAll,"\uE72C","Restore all")}) { StyleCommand(item.Button,item.Icon,item.Label);actions.Children.Add(item.Button); }
         applyMapping.BorderBrush=accent;
@@ -64,12 +63,13 @@ public sealed class ButtonMappingPage : ContentControl, IDisposable
         resetAll.Click+=(s,e)=>{getBridge().Remapping=ButtonRemapping.Identity;mappingChanged();RefreshMapping();};
         foreach(var item in new (string Name,string Icon,Action Run)[]{("Undo","\uE7A7",()=>historyStep(false)),("Redo","\uE7A6",()=>historyStep(true))}) { var b=new Button();StyleCommand(b,item.Icon,item.Name);b.Click+=(sender,e)=>{item.Run();RefreshMapping();UpdateButtons(lastButtons);};actions.Children.Add(b); }
         root.Children.Add(Label("Profile mapping · Virtual output required · Physical input stays visible",12,muted));
-        var grid=new Grid();grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(3,GridUnitType.Star)});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(2,GridUnitType.Star)});dock.Children.Add(new ScrollViewer{Content=grid,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
-        var left=new StackPanel();var right=new StackPanel{Margin=new Thickness(16,0,0,0)};grid.Children.Add(left);Grid.SetColumn(right,1);grid.Children.Add(right);
-        modelTitle=Label("",16,text);left.Children.Add(modelTitle);
-        var view=new Viewbox{Stretch=Stretch.Uniform,StretchDirection=StretchDirection.Both,Child=drawing,MaxHeight=420};
-        left.Children.Add(new Border{Background=panel,BorderBrush=border,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(12),Margin=new Thickness(0,10,0,10),Child=view});
-        var legend=new WrapPanel();left.Children.Add(legend);
+        var grid=new Grid{Margin=new Thickness(0,6,0,0)};grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(3,GridUnitType.Star)});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(2,GridUnitType.Star)});dock.Children.Add(grid);
+        var left=new DockPanel();var right=new StackPanel();grid.Children.Add(left);
+        var rightCard=new Border{Child=CompactScroll(right),Background=panel,BorderBrush=border,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(10),Margin=new Thickness(10,0,0,0)};Grid.SetColumn(rightCard,1);grid.Children.Add(rightCard);
+        modelTitle=Label("",16,text);DockPanel.SetDock(modelTitle,Dock.Top);left.Children.Add(modelTitle);
+        var legend=new WrapPanel{Margin=new Thickness(0,6,0,0)};DockPanel.SetDock(legend,Dock.Bottom);left.Children.Add(legend);
+        var view=new Viewbox{Stretch=Stretch.Uniform,StretchDirection=StretchDirection.Both,Child=drawing};
+        left.Children.Add(new Border{Background=panel,BorderBrush=border,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(8),Margin=new Thickness(0,5,0,0),Child=view});
         foreach(var item in new[]{("Pressed",green),("Analog",cyan),("Trigger",amber),("Remapped / swapped",cyan),("Disabled",amber)}){var l=Label("● "+item.Item1,12,item.Item2);l.Margin=new Thickness(0,0,12,6);legend.Children.Add(l);}
         
         right.Children.Add(Label("BUTTON TEST",13,text));right.Children.Add(tiles);
@@ -82,6 +82,28 @@ public sealed class ButtonMappingPage : ContentControl, IDisposable
             row.Children.Add(Label(labels[i],12,muted));axes[i]=new ProgressBar{Minimum=i<4?-1:0,Maximum=1,Height=7,Foreground=i<4||i>=6?cyan:amber,Background=control,BorderThickness=new Thickness(0),VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(axes[i],1);row.Children.Add(axes[i]);values[i]=Label("0.00",12,text);values[i].TextAlignment=TextAlignment.Right;Grid.SetColumn(values[i],2);row.Children.Add(values[i]);right.Children.Add(row);
         }
         timer.Tick+=Tick;Refresh();timer.Start();
+    }
+    static ScrollViewer CompactScroll(UIElement content)
+    {
+        var viewer=new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+        const string scrollStyle = """
+        <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="{x:Type ScrollBar}">
+          <Setter Property="Width" Value="6"/>
+          <Setter Property="Template"><Setter.Value>
+            <ControlTemplate TargetType="{x:Type ScrollBar}">
+              <Border Background="#202020" CornerRadius="4" Padding="1">
+                <Track x:Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}" ViewportSize="{TemplateBinding ViewportSize}" Value="{Binding Value, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                  <Track.DecreaseRepeatButton><RepeatButton Command="{x:Static ScrollBar.PageUpCommand}" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
+                  <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border x:Name="grip" Background="#777777" CornerRadius="3"/><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="grip" Property="Background" Value="#FF3333"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="grip" Property="Background" Value="#FF3333"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+                  <Track.IncreaseRepeatButton><RepeatButton Command="{x:Static ScrollBar.PageDownCommand}" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>
+                </Track>
+              </Border>
+            </ControlTemplate>
+          </Setter.Value></Setter>
+        </Style>
+        """;
+        viewer.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)]=(Style)System.Windows.Markup.XamlReader.Parse(AppTheme.Markup(scrollStyle));
+        return viewer;
     }
     void StyleCommand(Button b,string glyph,string label)
     {
