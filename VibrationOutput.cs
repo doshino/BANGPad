@@ -76,7 +76,7 @@ public sealed class VibrationSession : IAsyncDisposable
             try{using(var timeout=CancellationTokenSource.CreateLinkedTokenSource(c.Token)){timeout.CancelAfter(1000);await stream.WriteAsync(VibrationOutput.Report(bluetooth,left,right),timeout.Token);}await Task.Delay(duration,c.Token);}
             finally{using var timeout=new CancellationTokenSource(1000);await stream.WriteAsync(VibrationOutput.Report(bluetooth,0,0),timeout.Token);}
         }catch(OperationCanceledException) when(c.IsCancellationRequested){}
-        finally{if(entered)gate.Release();lock(sync){if(ReferenceEquals(current,c))current=null;c.Dispose();}}
+        finally{lock(sync){if(ReferenceEquals(current,c)){current=null;if(!closed)updates.Writer.TryWrite(0);}c.Dispose();}if(entered)gate.Release();}
     }
     public async ValueTask DisposeAsync(){lock(sync){closed=true;current?.Cancel();gameLeft=gameRight=0;updates.Writer.TryWrite(0);updates.Writer.TryComplete();}await gameWorker;await gate.WaitAsync();gate.Release();}
 }
