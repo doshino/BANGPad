@@ -521,6 +521,46 @@ public static class ControllerSelfTests
         Test("Button monitor DS3 and neutral",()=>{var r=new byte[39];r[0]=1;r[5]=0x48;r[6]=0x40;var b=ButtonInput.Read(new DualShock3Adapter(),r,39);Check(b.Available && b.Pressed==(PadButton.FaceSouth|PadButton.LeftBumper));r[5]=8;r[6]=0;Check(ButtonInput.Read(new DualShock3Adapter(),r,39).Pressed==PadButton.None);});
         Test("Button monitor XInput and unavailable",()=>{var r=new byte[12];BinaryPrimitives.WriteUInt16LittleEndian(r,0x1009);r[2]=1;var b=ButtonInput.Read(new XInputAdapter(),r,12);Check(b.Available && b.Pressed==(PadButton.FaceSouth|PadButton.DPadUp|PadButton.DPadRight|PadButton.LeftTrigger));Check((b.Supported&PadButton.Home)==0);Check(!ButtonInput.Read(new XInputAdapter(),r,3).Available);});
         Test("Button monitor Sony Bluetooth offsets",()=>{var r=new byte[78];r[0]=0x11;r[7]=0x48;Check(ButtonInput.Read(new DualShock4BluetoothAdapter(true),r,78).Pressed==PadButton.FaceEast);Array.Clear(r);r[0]=0x31;r[9]=0x88;Check(ButtonInput.Read(new DualSenseAdapter(false,true),r,78).Pressed==PadButton.FaceNorth);});
+        Test("Mapping collision uses maximum pressure",()=>{
+            var m=ButtonRemapping.Identity.With(PadButton.LeftTrigger,PadButton.RightTrigger);
+            var b=new ButtonSample(true,PadButton.None,ButtonRemapping.Eligible);
+            var r=m.Route(b,new TriggerSample(true,190,70)); Check(r.Left==0 && r.Right==190);
+            r=m.Route(b,new TriggerSample(true,0,70)); Check(r.Right==70);
+            r=m.Route(b,new TriggerSample(true,0,0)); Check(r.Right==0 && r.Buttons==PadButton.None);
+        });
+        Test("Mapping opposite directions cancel in output",()=>{
+            var m=ButtonRemapping.Identity.With(PadButton.FaceSouth,PadButton.DPadLeft);
+            var b=new ButtonSample(true,PadButton.FaceSouth|PadButton.DPadRight,ButtonRemapping.Eligible);
+            var r=m.Apply(new UniversalControllerState(default,8,0,3,0,0),b,new TriggerSample(true,0,0));
+            Check((r.HatFace&15)==8 && r.Special==3);
+        });
+        Test("Mapping native and converted Sony parity",()=>{
+            var m=ButtonRemapping.Identity.Swap(PadButton.LeftTrigger,PadButton.RightTrigger).With(PadButton.LeftStick,PadButton.FaceSouth);
+            var b=new ButtonSample(true,PadButton.LeftStick,ButtonRemapping.Eligible); var t=new TriggerSample(true,50,200);
+            var r=m.Apply(new UniversalControllerState(default,8,0,3,0,0),b,t);
+            var p=new byte[63]; p[6]=3; m.WriteNative("dualshock-4-v2",p,b,t);
+            Check(p[4]==r.HatFace && p[5]==r.Keys && p[6]==r.Special && p[7]==r.LT && p[8]==r.RT);
+            var q=new byte[63]; q[9]=3; m.WriteNative("dualsense",q,b,t);
+            Check(q[7]==r.HatFace && q[8]==r.Keys && q[9]==r.Special && q[4]==r.LT && q[5]==r.RT);
+        });
+        Test("Mapping native Xbox pressure and buttons",()=>{
+            var m=ButtonRemapping.Identity.Swap(PadButton.LeftTrigger,PadButton.RightTrigger).With(PadButton.FaceSouth,PadButton.FaceWest);
+            var b=new ButtonSample(true,PadButton.FaceSouth,ButtonRemapping.Eligible); var p=new byte[18];
+            m.WriteNative("xbox-360-wired",p,b,new TriggerSample(true,40,180));
+            Check(BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(10))==180*257 && BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(12))==40*257);
+            Check(BinaryPrimitives.ReadUInt16LittleEndian(p.AsSpan(14))==4);
+        });
+        Test("Mapping rejects duplicate sources in JSON",()=>{
+            bool rejected=false;
+            try { System.Text.Json.JsonSerializer.Deserialize<ButtonRemapping>("{\"Threshold\":50,\"Mappings\":[{\"Source\":1,\"Target\":2},{\"Source\":1,\"Target\":4}]}"); }
+            catch(System.Text.Json.JsonException){rejected=true;} Check(rejected);
+        });
+        Test("Mapping independent session snapshots",()=>{
+            var a=new Bridge(); var b=new Bridge(); a.Remapping=a.Remapping.With(PadButton.FaceSouth,PadButton.None).WithThreshold(80);
+            Check(b.Remapping.IsIdentity && b.Remapping.Threshold==50);
+            var saved=a.Tunings; a.Remapping=ButtonRemapping.Identity; a.SetTunings(saved);
+            Check(a.Remapping.Destination(PadButton.FaceSouth)==PadButton.None && a.Remapping.Threshold==80 && b.Remapping.IsIdentity);
+        });
         lines.Add($"Result: {lines.Count-failed}/{lines.Count} passed");
         lines.Add("Synthetic reports only; no physical HID, HidHide or virtual driver validation.");
         File.WriteAllLines("self-test.log",lines);
