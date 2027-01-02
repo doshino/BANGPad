@@ -70,6 +70,12 @@ public sealed class Bridge
     public Sample Latest { get { lock (sampleGate) return latest; } }
     public PerformanceMonitor Performance { get; } = new();
 
+    int batteryPacked;
+    public BatterySample Battery
+    {
+        get { int v=Volatile.Read(ref batteryPacked); return PhysicalConnected && (v&1)!=0 ? new(true,(v>>1)&127,(BatteryPower)(v>>8)) : default; }
+    }
+    void PublishBattery(BatterySample b) => Volatile.Write(ref batteryPacked,b.Available ? 1|(b.Percent<<1)|((int)b.Power<<8) : 0);
     public volatile bool PhysicalConnected;
     public volatile bool VirtualConnected;
     public volatile bool VirtualRequested;
@@ -193,6 +199,7 @@ public sealed class Bridge
         Volatile.Write(ref armedBind,null);
         Interlocked.Exchange(ref bindRequest,null);
 
+        PublishBattery(default);
         PhysicalConnected = false;
         VirtualConnected = false;
 
@@ -282,6 +289,8 @@ public sealed class Bridge
                 Interlocked.Increment(
                     ref ReceivedReports
                 );
+
+                PublishBattery(BatteryInput.Read(adapter, report, count));
 
                 double intervalMs = previous == 0 ? 0 :
                     Stopwatch.GetElapsedTime(previous, arrival).TotalMilliseconds;
